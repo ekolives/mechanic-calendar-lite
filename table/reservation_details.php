@@ -160,10 +160,14 @@ $state = (int)$slot['reservation_state'];
                                     <div class="details-radios">
                                         <label class="settings-check">
                                             <input type="radio" name="reservation[receipt_or_invoice]" value="0" <?php echo $receipt === 0 ? 'checked' : ''; ?>>
-                                            <span><?php echo $h($lang_receipt ?? 'Paragon'); ?></span>
+                                            <span><?php echo $h($lang_none ?? 'Brak'); ?></span>
                                         </label>
                                         <label class="settings-check">
                                             <input type="radio" name="reservation[receipt_or_invoice]" value="1" <?php echo $receipt === 1 ? 'checked' : ''; ?>>
+                                            <span><?php echo $h($lang_receipt ?? 'Paragon'); ?></span>
+                                        </label>
+                                        <label class="settings-check">
+                                            <input type="radio" name="reservation[receipt_or_invoice]" value="2" <?php echo $receipt === 2 ? 'checked' : ''; ?>>
                                             <span><?php echo $h($lang_invoice ?? 'Faktura'); ?></span>
                                         </label>
                                     </div>

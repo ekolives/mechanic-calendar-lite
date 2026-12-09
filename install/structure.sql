@@ -62,7 +62,11 @@ CREATE TABLE `calendar_slots` (
   `reservation_phone` varchar(50) DEFAULT NULL,
   `reservation_vin` varchar(50) DEFAULT NULL,
   `reservation_plate` varchar(50) DEFAULT NULL,
-  `slot_time_end` time NOT NULL DEFAULT '08:30:00'
+  `slot_time_end` time NOT NULL DEFAULT '08:30:00',
+  `nip` varchar(20) DEFAULT NULL,
+  `receipt_or_invoice` tinyint(1) NOT NULL DEFAULT 0,
+  `comment` text DEFAULT NULL,
+  `odometer` varchar(50) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --
@@ -258,7 +262,9 @@ INSERT INTO `language` (`id`, `sys`, `locale`, `name`) VALUES
 (351, 'lang_this_week', 'pl', 'Obecny tydzień'),
 (352, 'lang_this_week', 'en', 'Current week'),
 (353, 'lang_today', 'pl', 'Dzisiaj'),
-(354, 'lang_today', 'en', 'Today')
+(354, 'lang_today', 'en', 'Today'),
+(355, 'lang_none', 'pl', 'Brak'),
+(356, 'lang_none', 'en', 'None')
 ;
 
 
@@ -460,7 +466,7 @@ ALTER TABLE `calendar_slots`
 -- AUTO_INCREMENT dla tabeli `language`
 --
 ALTER TABLE `language`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=351;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=357;
 
 --
 -- AUTO_INCREMENT dla tabeli `mechanics`

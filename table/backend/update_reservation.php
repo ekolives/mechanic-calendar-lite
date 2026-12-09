@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $dateInput = $r['slot_date'] ?? '';
         $state = isset($r['state']) ? (int)$r['state'] : 0;
         $new_mechanic_id = isset($r['mechanic_id']) ? (int)$r['mechanic_id'] : 0;
-        $receipt_or_invoice = trim($r['receipt_or_invoice'] ?? 'paragon');
+        $receipt_or_invoice = trim($r['receipt_or_invoice'] ?? '0');
         $nip = trim($r['nip'] ?? '');
         $comment = trim($r['comment'] ?? '');
         $odometer = trim($r['odometer'] ?? '');

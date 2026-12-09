@@ -1,0 +1,8 @@
+sys-backend/config.php
+
+# Docker (lokalne środowisko)
+Dockerfile
+docker-compose.yml
+.dockerignore
+ideas
+.DS_Store
