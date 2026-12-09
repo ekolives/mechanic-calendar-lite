@@ -264,7 +264,9 @@ INSERT INTO `language` (`id`, `sys`, `locale`, `name`) VALUES
 (353, 'lang_today', 'pl', 'Dzisiaj'),
 (354, 'lang_today', 'en', 'Today'),
 (355, 'lang_none', 'pl', 'Brak'),
-(356, 'lang_none', 'en', 'None')
+(356, 'lang_none', 'en', 'None'),
+(357, 'lang_close', 'pl', 'Zamknij'),
+(358, 'lang_close', 'en', 'Close')
 ;
 
 
@@ -466,7 +468,7 @@ ALTER TABLE `calendar_slots`
 -- AUTO_INCREMENT dla tabeli `language`
 --
 ALTER TABLE `language`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=357;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=359;
 
 --
 -- AUTO_INCREMENT dla tabeli `mechanics`

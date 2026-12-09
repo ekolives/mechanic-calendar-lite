@@ -470,7 +470,7 @@ function mobile_weekday_name(DateTimeInterface $date): string
 <div id="editModal" class="mobile-modal-backdrop">
     <div class="mobile-modal">
 
-        <button type="button" id="closeEditModal" class="mobile-modal-close">×</button>
+        <button type="button" id="closeEditModal" class="mobile-modal-close mobile-modal-close-text"><?php echo mobile_h($lang_close ?? 'Zamknij'); ?></button>
 
         <h2>
             <?php echo mobile_h($lang_edit_reservation); ?>

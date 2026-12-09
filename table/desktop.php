@@ -394,7 +394,7 @@ $stmt->close();
             <!-- *******************************************  formlarz zmiany rezerwacji ******************************************* -->
             <div id="editModal" class="modal-backdrop">
                 <div class="modal">
-                    <button type="button" id="closeEditModal" class="modal-close">×</button>
+                    <button type="button" id="closeEditModal" class="modal-close modal-close-text"><?php echo esc($lang_close ?? 'Zamknij'); ?></button>
                     <h2><?php echo esc($lang_edit_reservation); ?> - <a id="editReservationNumber" href="#" target="_blank"></a></h2>
                     <form method="post" action="backend/update_reservation.php" id="editReservationForm">
 <?php echo csrf_field(); ?>

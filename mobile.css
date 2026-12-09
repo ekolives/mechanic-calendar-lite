@@ -425,6 +425,22 @@ body.mobile-calendar-page {
     line-height: 1;
 }
 
+/* okno edycji: tekstowy, zielony przycisk "Zamknij" zamiast (x) */
+.mobile-modal-close.mobile-modal-close-text {
+    width: auto;
+    height: auto;
+    padding: 9px 16px;
+    border-radius: 10px;
+    background: #22c55e;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+#editModal.mobile-modal-backdrop .mobile-modal h2 {
+    margin-right: 100px;
+}
+
 .mobile-modal form {
     display: flex;
     flex-direction: column;

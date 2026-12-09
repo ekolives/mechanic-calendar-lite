@@ -2128,6 +2128,28 @@ body.login-page {
   color: #b91c1c;
 }
 
+/* okno edycji: tekstowy, zielony przycisk "Zamknij" zamiast (x), które kojarzy się z usunięciem */
+.modal .modal-close.modal-close-text {
+  width: auto;
+  height: auto;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: #22c55e;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.modal .modal-close.modal-close-text:hover {
+  background: #16a34a;
+  color: #fff;
+}
+
+#editModal .modal h2 {
+  margin-right: 100px;
+}
+
 /* informacje systemowe (kto i kiedy utworzył) - jasne zamiast ciemnoszarego */
 .modal .sys-box {
   margin-top: 6px;
