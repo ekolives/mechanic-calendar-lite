@@ -391,7 +391,7 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`user_id`, `sys_submiter`, `sys_createdate`, `sys_updatedby`, `sys_updatedate`, `user_login`, `user_status`, `user_password`, `user_permissions`, `user_email`) VALUES
-(1, 'InstallAdmin', '2026-01-01 00:00:02', 'InstallAdmin', '2026-06-08 15:41:48', 'admin', 1, '$2y$10$spZhjceuR/EQd8ifBOszlu0t/WSJ47UaAYbTxOTHvOgiZaDZcIQEO', 1, NULL);
+(1, 'InstallAdmin', '2026-01-01 00:00:02', 'InstallAdmin', '2026-06-08 15:41:48', 'admin', 1, '!', 1, NULL);
 
 --
 -- Indeksy dla zrzutów tabel
