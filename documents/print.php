@@ -1,0 +1,69 @@
+<?php
+require_once __DIR__ . '/_bootstrap.php';
+
+$id = (int)($_GET['id'] ?? 0);
+$stmt = $conn->prepare('SELECT * FROM documents WHERE document_id = ?');
+$stmt->bind_param('i', $id);
+$stmt->execute();
+$doc = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+if (!$doc) {
+    http_response_code(404);
+    die('Nie znaleziono dokumentu');
+}
+$stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate, line_net, line_gross FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+$stmt->bind_param('i', $id);
+$stmt->execute();
+$items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
+
+$s = doc_settings($conn);
+$e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$fmtQty = static fn($q): string => rtrim(rtrim(number_format((float)$q, 2, ',', ''), '0'), ',');
+$isQuote = (int)$doc['doc_type'] === DOC_TYPE_QUOTE;
+
+$rows = '';
+foreach ($items as $i => $it) {
+    $rows .= '<tr><td>' . ($i + 1) . '</td><td>' . $e($it['description']) . '</td>'
+        . '<td>' . ($it['kind'] === 'part' ? 'Towar' : 'Usługa') . '</td>'
+        . '<td class="r">' . $e($fmtQty($it['qty'])) . '</td><td class="r">' . $e(doc_money($it['unit_net'])) . '</td>'
+        . '<td class="r">' . $e($fmtQty($it['vat_rate'])) . '%</td><td class="r">' . $e(doc_money($it['line_gross'])) . '</td></tr>';
+}
+
+$logo = '';
+if (!empty($s['logo_data']) && preg_match('#^data:image/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$#', $s['logo_data'])) {
+    $logo = '<img src="' . $e($s['logo_data']) . '" alt="">';
+}
+
+$vals = [
+    'doc_title' => $e(doc_type_label((int)$doc['doc_type'])),
+    'number' => $e($doc['number']),
+    'doc_date' => $e($doc['doc_date']),
+    'valid_line' => ($isQuote && $doc['valid_until']) ? ' &middot; Wycena ważna do: ' . $e($doc['valid_until']) : '',
+    'total_net' => $e(doc_money($doc['total_net'])),
+    'total_vat' => $e(doc_money((float)$doc['total'] - (float)$doc['total_net'])),
+    'total' => $e(doc_money($doc['total'])),
+    'customer_name' => $e($doc['customer_name']),
+    'phone' => $e($doc['phone']),
+    'email' => $e($doc['email']),
+    'nip' => $e($doc['nip']),
+    'vin' => $e($doc['vin']),
+    'plate' => $e($doc['plate']),
+    'make_model' => $e($doc['make_model']),
+    'odometer' => $e($doc['odometer']),
+    'notes' => nl2br($e($doc['notes'])),
+    'items' => $rows,
+    'company_logo' => $logo,
+    'company_name' => $e($s['company_name'] ?? ''),
+    'company_address' => $e($s['company_address'] ?? ''),
+    'company_nip' => $e($s['company_nip'] ?? ''),
+    'company_phone' => $e($s['company_phone'] ?? ''),
+    'company_email' => $e($s['company_email'] ?? ''),
+    'company_footer' => nl2br($e($s['company_footer'] ?? '')),
+];
+$map = [];
+foreach ($vals as $k => $v) {
+    $map['{{' . $k . '}}'] = $v;
+}
+$tpl = file_get_contents(__DIR__ . '/templates/print.html');
+echo strtr($tpl, $map);

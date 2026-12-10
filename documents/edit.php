@@ -1,0 +1,269 @@
+<?php
+require_once __DIR__ . '/_bootstrap.php';
+
+$settings = doc_settings($conn);
+$id = (int)($_GET['id'] ?? 0);
+$items = [];
+$today = date('Y-m-d');
+
+if ($id > 0) {
+    $stmt = $conn->prepare('SELECT * FROM documents WHERE document_id = ?');
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $doc = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    if (!$doc) {
+        http_response_code(404);
+        die('Nie znaleziono dokumentu');
+    }
+    $stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+} else {
+    $type = (int)($_GET['type'] ?? DOC_TYPE_QUOTE);
+    if ($type !== DOC_TYPE_QUOTE && $type !== DOC_TYPE_WORK_DONE) {
+        $type = DOC_TYPE_QUOTE;
+    }
+    $doc = [
+        'document_id' => 0, 'doc_type' => $type, 'number' => '', 'doc_date' => $today,
+        'valid_until' => date('Y-m-d', strtotime('+' . doc_validity_days($settings) . ' days')),
+        'customer_name' => '', 'phone' => '', 'email' => '', 'nip' => '',
+        'vin' => '', 'plate' => '', 'make_model' => '', 'odometer' => '', 'notes' => '', 'total' => 0, 'total_net' => 0,
+        'source_document_id' => null,
+    ];
+
+    // Wstępne dane z rezerwacji w kalendarzu (przycisk w modalu rezerwacji)
+    $fromSlot = (int)($_GET['slot_id'] ?? 0);
+    if ($fromSlot > 0) {
+        $stmt = $conn->prepare('SELECT mechanic_id, reservation_title, reservation_phone, reservation_vin, reservation_plate, nip, odometer FROM calendar_slots WHERE slot_id = ?');
+        $stmt->bind_param('i', $fromSlot);
+        $stmt->execute();
+        $slot = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($slot) {
+            $doc['customer_name'] = (string)$slot['reservation_title'];
+            $doc['phone'] = (string)$slot['reservation_phone'];
+            $doc['vin'] = doc_clean_vin((string)$slot['reservation_vin']);
+            $doc['plate'] = (string)$slot['reservation_plate'];
+            $doc['nip'] = doc_clean_nip((string)($slot['nip'] ?? ''));
+            $doc['odometer'] = (string)($slot['odometer'] ?? '');
+        }
+    }
+
+    // Przekształcenie wyceny w wykonane prace: kopia danych i pozycji
+    $fromDoc = (int)($_GET['from'] ?? 0);
+    if ($fromDoc > 0 && $type === DOC_TYPE_WORK_DONE) {
+        $stmt = $conn->prepare('SELECT * FROM documents WHERE document_id = ?');
+        $stmt->bind_param('i', $fromDoc);
+        $stmt->execute();
+        $src = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($src) {
+            foreach (['customer_name', 'phone', 'email', 'nip', 'vin', 'plate', 'make_model', 'odometer', 'notes'] as $f) {
+                $doc[$f] = $src[$f];
+            }
+            $doc['source_document_id'] = (int)$src['document_id'];
+            $stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+            $stmt->bind_param('i', $fromDoc);
+            $stmt->execute();
+            $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $stmt->close();
+        }
+    }
+}
+
+if (!$items) {
+    $items = [['kind' => 'part', 'description' => '', 'qty' => '1', 'unit_net' => '', 'vat_rate' => DOC_DEFAULT_VAT]];
+}
+
+$isQuote = (int)$doc['doc_type'] === DOC_TYPE_QUOTE;
+$related = $id > 0 ? doc_find_for_vehicle($conn, (string)$doc['vin'], (string)$doc['plate'], $id) : [];
+$reservations = $id > 0 ? doc_find_reservations($conn, (int)$userId, (string)$doc['vin'], (string)$doc['plate']) : [];
+
+// z którego dokumentu powstał ten (do linku) oraz czy ma już "wykonane prace"
+$sourceNumber = null;
+if (!empty($doc['source_document_id'])) {
+    $stmt = $conn->prepare('SELECT `number` FROM documents WHERE document_id = ?');
+    $sid = (int)$doc['source_document_id'];
+    $stmt->bind_param('i', $sid);
+    $stmt->execute();
+    $sourceNumber = $stmt->get_result()->fetch_assoc()['number'] ?? null;
+    $stmt->close();
+}
+$derived = [];
+if ($id > 0 && $isQuote) {
+    $stmt = $conn->prepare('SELECT document_id, `number` FROM documents WHERE source_document_id = ?');
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $derived = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+}
+
+$pageTitle = ($id > 0 ? $doc['number'] . ' - ' : 'Nowa: ') . doc_type_label((int)$doc['doc_type']);
+include __DIR__ . '/_header.php';
+?>
+<form method="post" action="backend/save_document.php" class="settings-form" id="docForm">
+    <?php echo csrf_field(); ?>
+    <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+    <input type="hidden" name="doc_type" value="<?php echo (int)$doc['doc_type']; ?>">
+    <input type="hidden" name="source_document_id" value="<?php echo (int)($doc['source_document_id'] ?? 0); ?>">
+
+    <section class="settings-card">
+        <div class="settings-card-head">
+            <h2><?php echo $h(doc_type_label((int)$doc['doc_type'])); ?><?php echo $id > 0 ? ' ' . $h($doc['number']) : ' (nowa)'; ?></h2>
+            <?php if ($sourceNumber): ?><p>Utworzone na podstawie wyceny <a href="edit.php?id=<?php echo (int)$doc['source_document_id']; ?>"><?php echo $h($sourceNumber); ?></a></p><?php endif; ?>
+        </div>
+
+        <div class="docs-grid-3">
+            <div class="settings-field">
+                <label for="doc_date">Data dokumentu</label>
+                <input id="doc_date" type="date" name="doc_date" value="<?php echo $h($doc['doc_date']); ?>" required>
+            </div>
+            <?php if ($isQuote): ?>
+                <div class="settings-field">
+                    <label for="valid_until">Ważna do</label>
+                    <input id="valid_until" type="date" name="valid_until" value="<?php echo $h($doc['valid_until']); ?>">
+                </div>
+            <?php endif; ?>
+        </div>
+    </section>
+
+    <section class="settings-card">
+        <div class="settings-card-head"><h2>Klient i pojazd</h2></div>
+        <div class="docs-grid-3">
+            <div class="settings-field">
+                <label for="customer_name">Klient</label>
+                <input id="customer_name" type="text" name="customer_name" value="<?php echo $h($doc['customer_name']); ?>" maxlength="255" required autocomplete="off">
+            </div>
+            <div class="settings-field">
+                <label for="phone">Telefon</label>
+                <input id="phone" type="text" name="phone" value="<?php echo $h($doc['phone']); ?>" maxlength="50" autocomplete="off">
+            </div>
+            <div class="settings-field">
+                <label for="email">E-mail</label>
+                <input id="email" type="email" name="email" value="<?php echo $h($doc['email']); ?>" maxlength="255">
+            </div>
+            <div class="settings-field">
+                <label for="nip">NIP</label>
+                <input id="nip" type="text" name="nip" value="<?php echo $h($doc['nip']); ?>" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="NIP: dokładnie 10 cyfr" autocomplete="off">
+            </div>
+            <div class="settings-field">
+                <label for="vin">VIN</label>
+                <input id="vin" type="text" name="vin" value="<?php echo $h($doc['vin']); ?>" maxlength="17" pattern="[A-Za-z0-9]{17}" title="VIN: dokładnie 17 znaków (litery i cyfry)" autocomplete="off" autocapitalize="characters" style="text-transform: uppercase">
+            </div>
+            <div class="settings-field">
+                <label for="plate">Nr rejestracyjny</label>
+                <input id="plate" type="text" name="plate" value="<?php echo $h($doc['plate']); ?>" maxlength="50" autocomplete="off">
+            </div>
+            <div class="settings-field">
+                <label for="make_model">Marka / model</label>
+                <input id="make_model" type="text" name="make_model" value="<?php echo $h($doc['make_model']); ?>" maxlength="255">
+            </div>
+            <div class="settings-field">
+                <label for="odometer">Przebieg</label>
+                <input id="odometer" type="text" name="odometer" value="<?php echo $h($doc['odometer']); ?>" maxlength="50">
+            </div>
+        </div>
+        <p class="settings-hint" id="prefillHint" hidden></p>
+    </section>
+
+    <section class="settings-card">
+        <div class="settings-card-head"><h2>Pozycje</h2></div>
+        <table class="docs-items" id="itemsTable">
+            <thead>
+                <tr>
+                    <th class="col-kind">Rodzaj</th>
+                    <th>Opis</th>
+                    <th class="col-qty">Ilość</th>
+                    <th class="col-price">Cena netto</th>
+                    <th class="col-vat">VAT</th>
+                    <th class="col-sum">Brutto</th>
+                    <th class="col-del"></th>
+                </tr>
+            </thead>
+            <tbody id="itemsBody">
+                <?php foreach ($items as $it): ?>
+                    <tr class="docs-row">
+                        <td class="col-kind">
+                            <select name="item_kind[]">
+                                <option value="part" <?php echo $it['kind'] === 'part' ? 'selected' : ''; ?>>Część</option>
+                                <option value="labor" <?php echo $it['kind'] === 'labor' ? 'selected' : ''; ?>>Robocizna</option>
+                            </select>
+                        </td>
+                        <td class="docs-cell-desc"><input type="text" name="item_desc[]" value="<?php echo $h($it['description']); ?>" maxlength="255" autocomplete="off" placeholder="Wpisz min. 3 znaki, aby zobaczyć podpowiedzi"></td>
+                        <td class="col-qty"><input type="text" inputmode="decimal" name="item_qty[]" value="<?php echo $h(rtrim(rtrim(number_format((float)$it['qty'], 2, '.', ''), '0'), '.')); ?>"></td>
+                        <td class="col-price"><input type="text" inputmode="decimal" name="item_price[]" value="<?php echo $it['unit_net'] === '' ? '' : $h(number_format((float)$it['unit_net'], 2, '.', '')); ?>"></td>
+                        <td class="col-vat">
+                            <select name="item_vat[]">
+                                <?php foreach (DOC_VAT_RATES as $rate): ?>
+                                    <option value="<?php echo $rate; ?>" <?php echo (int)round((float)$it['vat_rate']) === $rate ? 'selected' : ''; ?>><?php echo $rate; ?>%</option>
+                                <?php endforeach; ?>
+                            </select>
+                        </td>
+                        <td class="col-sum js-gross">0,00</td>
+                        <td class="col-del"><button type="button" class="settings-btn settings-btn-danger js-del" title="Usuń pozycję">×</button></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+        <button type="button" class="settings-btn" id="addRow">+ Dodaj pozycję</button>
+        <div class="docs-sums">
+            <div>Razem netto: <span id="totalNet">0,00</span></div>
+            <div>VAT: <span id="totalVat">0,00</span></div>
+            <div class="docs-total">Razem brutto: <span id="grandTotal">0,00</span></div>
+        </div>
+    </section>
+
+    <section class="settings-card">
+        <div class="settings-field settings-field-wide">
+            <label for="notes">Uwagi (drukowane na dokumencie)</label>
+            <textarea id="notes" name="notes" rows="3"><?php echo $h($doc['notes']); ?></textarea>
+        </div>
+
+        <?php if ($related || $reservations || $derived): ?>
+            <div class="docs-related">
+                <?php if ($derived): ?>
+                    <div>Wykonane prace z tej wyceny:
+                        <ul><?php foreach ($derived as $d): ?><li><a href="edit.php?id=<?php echo (int)$d['document_id']; ?>"><?php echo $h($d['number']); ?></a></li><?php endforeach; ?></ul>
+                    </div>
+                <?php endif; ?>
+                <?php if ($related): ?>
+                    <div>Inne dokumenty tego auta:
+                        <ul><?php foreach ($related as $d): ?><li><a href="edit.php?id=<?php echo (int)$d['document_id']; ?>"><?php echo $h($d['number']); ?></a> – <?php echo $h($d['doc_date']); ?>, <?php echo $h(doc_money($d['total'])); ?></li><?php endforeach; ?></ul>
+                    </div>
+                <?php endif; ?>
+                <?php if ($reservations): ?>
+                    <div>Rezerwacje tego auta:
+                        <ul><?php foreach ($reservations as $r): ?><li><a href="../table/reservation_details.php?slot_id=<?php echo (int)$r['slot_id']; ?>">REQ<?php echo str_pad((string)(int)$r['slot_id'], 7, '0', STR_PAD_LEFT); ?></a> – <?php echo $h($r['slot_date']); ?> <?php echo $h(substr($r['slot_time_start'], 0, 5)); ?> <?php echo $h($r['reservation_title']); ?></li><?php endforeach; ?></ul>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+
+        <div class="settings-form-actions settings-form-actions-split">
+            <a href="index.php" class="settings-btn">Powrót do listy</a>
+            <div class="settings-form-actions-group">
+                <?php if ($id > 0): ?>
+                    <a href="print.php?id=<?php echo (int)$id; ?>" target="_blank" rel="noopener" class="settings-btn">Drukuj</a>
+                    <?php if ($isQuote): ?>
+                        <a href="edit.php?type=<?php echo DOC_TYPE_WORK_DONE; ?>&amp;from=<?php echo (int)$id; ?>" class="settings-btn">Przekształć w wykonane prace</a>
+                    <?php endif; ?>
+                <?php endif; ?>
+                <button type="submit" class="settings-btn settings-btn-primary">Zapisz</button>
+            </div>
+        </div>
+    </section>
+</form>
+
+<?php if ($id > 0): ?>
+    <form method="post" action="backend/delete_document.php" onsubmit="return confirm('Usunąć ten dokument? Tej operacji nie można cofnąć.');">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+        <button type="submit" class="settings-btn settings-btn-danger">Usuń dokument</button>
+    </form>
+<?php endif; ?>
+
+<script src="documents.js?v=<?php echo filemtime(__DIR__ . '/documents.js'); ?>"></script>
+<?php include __DIR__ . '/_footer.php'; ?>

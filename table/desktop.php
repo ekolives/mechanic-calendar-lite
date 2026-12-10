@@ -294,6 +294,14 @@ $stmt->close();
                         aria-label="<?php echo htmlspecialchars($lang_settings, ENT_QUOTES, 'UTF-8'); ?>">
                         <img src="../sys-backend/settings.svg" alt="">
                     </a>
+                    <?php if ((int)$user_system_permissions === 1): ?>
+                        <a href="../documents/index.php"
+                            class="toolbar-icon-link"
+                            title="Wyceny i wykonane prace"
+                            aria-label="Wyceny i wykonane prace">
+                            <img src="../sys-backend/documents.svg" alt="">
+                        </a>
+                    <?php endif; ?>
                     <?php
                     // opcjonalny link do zewnętrznej strony, pobierany z bazy danych
                     $sql = "SELECT * FROM `settings` where `setting_name` = 'external_link' and status = 1";

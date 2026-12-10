@@ -25,6 +25,14 @@ if (!$slot || !user_can_access_mechanic($conn, $userId, $slot['mechanic_id'])) {
 
 $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
+require_once __DIR__ . '/../sys-backend/documents_lib.php';
+$isAdminUser = (int)($_SESSION['user_permissions'] ?? 0) === 1;
+$vehicleDocs = [];
+if ($isAdminUser) {
+    documents_ensure_schema($conn);
+    $vehicleDocs = doc_find_for_vehicle($conn, (string)($slot['reservation_vin'] ?? ''), (string)($slot['reservation_plate'] ?? ''));
+}
+
 $reservationNumber = 'REQ' . str_pad($slot['slot_id'], 7, '0', STR_PAD_LEFT);
 
 // kto utworzył / zmienił rezerwację
@@ -228,6 +236,25 @@ $state = (int)$slot['reservation_state'];
                         </div>
                     </section>
                 </form>
+
+                <?php if ($isAdminUser): ?>
+                    <section class="settings-card">
+                        <div class="settings-card-head"><h2>Wyceny i wykonane prace</h2></div>
+                        <div class="settings-form-actions">
+                            <a class="settings-btn settings-btn-primary" href="../documents/edit.php?type=1&amp;slot_id=<?php echo (int)$slot['slot_id']; ?>">+ Nowa wycena</a>
+                            <a class="settings-btn settings-btn-primary" href="../documents/edit.php?type=2&amp;slot_id=<?php echo (int)$slot['slot_id']; ?>">+ Nowe wykonane prace</a>
+                        </div>
+                        <?php if ($vehicleDocs): ?>
+                            <ul>
+                                <?php foreach ($vehicleDocs as $d): ?>
+                                    <li><a href="../documents/edit.php?id=<?php echo (int)$d['document_id']; ?>"><?php echo $h($d['number']); ?></a> – <?php echo $h($d['doc_date']); ?>, <?php echo $h(doc_money($d['total'])); ?> brutto</li>
+                                <?php endforeach; ?>
+                            </ul>
+                        <?php else: ?>
+                            <p class="settings-hint">Brak dokumentów dla tego auta (dopasowanie po VIN, a bez VIN po numerze rejestracyjnym).</p>
+                        <?php endif; ?>
+                    </section>
+                <?php endif; ?>
 
                 <div class="details-meta">
                     <div><?php echo $h($lang_created ?? 'Utworzono'); ?>: <strong><?php echo $h($slot['sys_createdate']); ?></strong> <?php echo $h($lang_by ?? 'przez'); ?> <strong><?php echo $h($submiterName); ?></strong></div>

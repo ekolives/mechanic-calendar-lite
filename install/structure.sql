@@ -502,6 +502,78 @@ ALTER TABLE `smtp_settings`
 --
 ALTER TABLE `users`
   MODIFY `user_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+
+-- --------------------------------------------------------
+--
+-- Moduł dokumentów: wycena / wykonane prace
+--
+
+CREATE TABLE IF NOT EXISTS `documents` (
+  `document_id` int(11) NOT NULL AUTO_INCREMENT,
+  `sys_createdate` timestamp NOT NULL DEFAULT current_timestamp(),
+  `sys_submiter` varchar(255) NOT NULL DEFAULT '',
+  `sys_updatedate` datetime NOT NULL DEFAULT '0000-00-00 00:00:00' ON UPDATE current_timestamp(),
+  `sys_updatedby` varchar(255) NOT NULL DEFAULT '',
+  `doc_type` tinyint(1) NOT NULL,
+  `number` varchar(30) NOT NULL,
+  `doc_date` date NOT NULL,
+  `valid_until` date DEFAULT NULL,
+  `customer_name` varchar(255) NOT NULL DEFAULT '',
+  `phone` varchar(50) NOT NULL DEFAULT '',
+  `email` varchar(255) NOT NULL DEFAULT '',
+  `nip` varchar(20) NOT NULL DEFAULT '',
+  `vin` varchar(50) NOT NULL DEFAULT '',
+  `vin_norm` varchar(50) NOT NULL DEFAULT '',
+  `plate` varchar(50) NOT NULL DEFAULT '',
+  `plate_norm` varchar(50) NOT NULL DEFAULT '',
+  `make_model` varchar(255) NOT NULL DEFAULT '',
+  `odometer` varchar(50) NOT NULL DEFAULT '',
+  `notes` text DEFAULT NULL,
+  `total_net` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `total` decimal(12,2) NOT NULL DEFAULT 0.00 COMMENT 'brutto',
+  `source_document_id` int(11) DEFAULT NULL,
+  PRIMARY KEY (`document_id`),
+  UNIQUE KEY `number` (`number`),
+  KEY `vin_norm` (`vin_norm`),
+  KEY `plate_norm` (`plate_norm`),
+  KEY `phone` (`phone`),
+  KEY `doc_date` (`doc_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `document_items` (
+  `item_id` int(11) NOT NULL AUTO_INCREMENT,
+  `document_id` int(11) NOT NULL,
+  `kind` varchar(5) NOT NULL DEFAULT 'labor',
+  `description` varchar(255) NOT NULL,
+  `qty` decimal(10,2) NOT NULL DEFAULT 1.00,
+  `unit_net` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `vat_rate` decimal(5,2) NOT NULL DEFAULT 23.00,
+  `line_net` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `line_gross` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `sort` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`item_id`),
+  KEY `document_id` (`document_id`),
+  CONSTRAINT `document_items_doc` FOREIGN KEY (`document_id`) REFERENCES `documents` (`document_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `item_suggestions` (
+  `suggestion_id` int(11) NOT NULL AUTO_INCREMENT,
+  `description` varchar(255) NOT NULL,
+  `kind` varchar(5) NOT NULL DEFAULT 'labor',
+  `last_net` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `last_vat` decimal(5,2) NOT NULL DEFAULT 23.00,
+  `use_count` int(11) NOT NULL DEFAULT 1,
+  `last_used` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`suggestion_id`),
+  UNIQUE KEY `description` (`description`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `document_settings` (
+  `name` varchar(50) NOT NULL,
+  `value` mediumtext DEFAULT NULL,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

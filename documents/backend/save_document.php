@@ -1,0 +1,181 @@
+<?php
+require_once __DIR__ . '/../_bootstrap.php';
+require_post();
+
+$id = (int)($_POST['document_id'] ?? 0);
+$type = (int)($_POST['doc_type'] ?? 0);
+$back = $id > 0 ? '../edit.php?id=' . $id : '../edit.php?type=' . $type;
+
+if ($type !== DOC_TYPE_QUOTE && $type !== DOC_TYPE_WORK_DONE) {
+    fail_redirect('Nieprawidłowy typ dokumentu.', '../index.php');
+}
+
+$docDate = (string)($_POST['doc_date'] ?? '');
+$validUntil = (string)($_POST['valid_until'] ?? '');
+$customer = trim((string)($_POST['customer_name'] ?? ''));
+$phone = trim((string)($_POST['phone'] ?? ''));
+$email = trim((string)($_POST['email'] ?? ''));
+$nip = trim((string)($_POST['nip'] ?? ''));
+$vin = trim((string)($_POST['vin'] ?? ''));
+$plate = trim((string)($_POST['plate'] ?? ''));
+$makeModel = trim((string)($_POST['make_model'] ?? ''));
+$odometer = trim((string)($_POST['odometer'] ?? ''));
+$notes = trim((string)($_POST['notes'] ?? ''));
+$sourceId = (int)($_POST['source_document_id'] ?? 0);
+
+// NIP: dokładnie 10 cyfr; VIN: dokładnie 17 znaków (litery i cyfry) zapisywany wielkimi literami. Oba pola są opcjonalne.
+if ($nip !== '') {
+    $nip = doc_clean_nip($nip);
+    if (strlen($nip) !== 10) {
+        fail_redirect('NIP musi składać się z dokładnie 10 cyfr.', $back);
+    }
+}
+if ($vin !== '') {
+    $vin = doc_clean_vin($vin);
+    if (!preg_match('/^[A-Z0-9]{17}$/', $vin)) {
+        fail_redirect('VIN musi mieć dokładnie 17 znaków (tylko litery i cyfry).', $back);
+    }
+}
+
+if (!is_valid_date($docDate)) {
+    fail_redirect('Nieprawidłowa data dokumentu.', $back);
+}
+if ($type === DOC_TYPE_QUOTE) {
+    if ($validUntil !== '' && !is_valid_date($validUntil)) {
+        fail_redirect('Nieprawidłowa data ważności.', $back);
+    }
+    if ($validUntil === '') {
+        $validUntil = date('Y-m-d', strtotime($docDate . ' +' . doc_validity_days(doc_settings($conn)) . ' days'));
+    }
+} else {
+    $validUntil = '';
+}
+if ($customer === '') {
+    fail_redirect('Nazwa klienta jest wymagana.', $back);
+}
+if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    fail_redirect('Nieprawidłowy adres e-mail.', $back);
+}
+$limits = ['customer' => [$customer, 255], 'telefon' => [$phone, 50], 'e-mail' => [$email, 255], 'NIP' => [$nip, 20],
+    'VIN' => [$vin, 50], 'nr rejestracyjny' => [$plate, 50], 'marka/model' => [$makeModel, 255], 'przebieg' => [$odometer, 50], 'uwagi' => [$notes, 5000]];
+foreach ($limits as $label => [$val, $max]) {
+    if (mb_strlen($val, 'UTF-8') > $max) {
+        fail_redirect("Pole „{$label}” jest za długie (maks. {$max} znaków).", $back);
+    }
+}
+
+// pozycje
+$kinds = (array)($_POST['item_kind'] ?? []);
+$descs = (array)($_POST['item_desc'] ?? []);
+$qtys = (array)($_POST['item_qty'] ?? []);
+$prices = (array)($_POST['item_price'] ?? []);
+$vats = (array)($_POST['item_vat'] ?? []);
+$items = [];
+$totalNet = 0.0;
+$total = 0.0;
+foreach ($descs as $i => $d) {
+    $desc = trim((string)$d);
+    $qtyRaw = trim((string)($qtys[$i] ?? ''));
+    $priceRaw = trim((string)($prices[$i] ?? ''));
+    if ($desc === '' && $priceRaw === '') {
+        continue; // pusty wiersz
+    }
+    if ($desc === '') {
+        fail_redirect('Pozycja z ceną musi mieć opis.', $back);
+    }
+    if (mb_strlen($desc, 'UTF-8') > 255) {
+        fail_redirect('Opis pozycji jest za długi (maks. 255 znaków).', $back);
+    }
+    $qty = $qtyRaw === '' ? 1.0 : doc_parse_number($qtyRaw);
+    $price = $priceRaw === '' ? 0.0 : doc_parse_number($priceRaw);
+    if ($qty === null || $qty <= 0 || $qty > 99999999) {
+        fail_redirect('Nieprawidłowa ilość w pozycji „' . $desc . '”.', $back);
+    }
+    if ($price === null || $price < 0 || $price > 9999999999) {
+        fail_redirect('Nieprawidłowa cena w pozycji „' . $desc . '”.', $back);
+    }
+    $vat = doc_parse_number($vats[$i] ?? DOC_DEFAULT_VAT);
+    if ($vat === null || !in_array((int)$vat, DOC_VAT_RATES, true)) {
+        fail_redirect('Nieprawidłowa stawka VAT w pozycji „' . $desc . '”.', $back);
+    }
+    $kind = (($kinds[$i] ?? '') === 'part') ? 'part' : 'labor';
+    [$lineNet, $lineGross] = doc_line_amounts(round($qty, 2), round($price, 2), (float)$vat);
+    $items[] = [$kind, $desc, round($qty, 2), round($price, 2), (float)$vat, $lineNet, $lineGross];
+    $totalNet += $lineNet;
+    $total += $lineGross;
+}
+if (!$items) {
+    fail_redirect('Dodaj co najmniej jedną pozycję.', $back);
+}
+$totalNet = round($totalNet, 2);
+$total = round($total, 2);
+if ($total > 9999999999) {
+    fail_redirect('Suma dokumentu jest zbyt duża.', $back);
+}
+
+$vinNorm = doc_normalize($vin);
+$plateNorm = doc_normalize($plate);
+$user = (string)$userName;
+$validParam = $validUntil === '' ? null : $validUntil;
+$sourceParam = $sourceId > 0 ? $sourceId : null;
+
+$conn->begin_transaction();
+try {
+    if ($id > 0) {
+        // typ i numer dokumentu się nie zmieniają
+        $chk = $conn->prepare('SELECT 1 FROM documents WHERE document_id = ? AND doc_type = ? FOR UPDATE');
+        $chk->bind_param('ii', $id, $type);
+        $chk->execute();
+        if ($chk->get_result()->num_rows === 0) {
+            throw new RuntimeException('Nie znaleziono dokumentu.');
+        }
+        $chk->close();
+
+        $stmt = $conn->prepare('UPDATE documents SET sys_updatedby = ?, doc_date = ?, valid_until = ?, customer_name = ?, phone = ?, email = ?, nip = ?,
+            vin = ?, vin_norm = ?, plate = ?, plate_norm = ?, make_model = ?, odometer = ?, notes = ?, total_net = ?, total = ? WHERE document_id = ?');
+        $stmt->bind_param('ssssssssssssssddi', $user, $docDate, $validParam, $customer, $phone, $email, $nip,
+            $vin, $vinNorm, $plate, $plateNorm, $makeModel, $odometer, $notes, $totalNet, $total, $id);
+        $stmt->execute();
+        $stmt->close();
+
+        $del = $conn->prepare('DELETE FROM document_items WHERE document_id = ?');
+        $del->bind_param('i', $id);
+        $del->execute();
+        $del->close();
+        $action = 'edycja';
+    } else {
+        $number = doc_next_number($conn, $type, $docDate);
+        $stmt = $conn->prepare('INSERT INTO documents (sys_submiter, sys_updatedby, doc_type, `number`, doc_date, valid_until, customer_name, phone, email, nip,
+            vin, vin_norm, plate, plate_norm, make_model, odometer, notes, total_net, total, source_document_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $stmt->bind_param('ssi' . str_repeat('s', 14) . 'ddi', $user, $user, $type, $number, $docDate, $validParam, $customer, $phone, $email, $nip,
+            $vin, $vinNorm, $plate, $plateNorm, $makeModel, $odometer, $notes, $totalNet, $total, $sourceParam);
+        $stmt->execute();
+        $id = (int)$conn->insert_id;
+        $stmt->close();
+        $action = 'utworzenie';
+    }
+
+    $ins = $conn->prepare('INSERT INTO document_items (document_id, kind, description, qty, unit_net, vat_rate, line_net, line_gross, sort) VALUES (?,?,?,?,?,?,?,?,?)');
+    $bump = ($action === 'utworzenie') ? 1 : 0; // licznik użyć rośnie tylko przy nowym dokumencie, nie przy edycji
+    $sug = $conn->prepare('INSERT INTO item_suggestions (description, kind, last_net, last_vat, use_count, last_used) VALUES (?,?,?,?,1,NOW())
+        ON DUPLICATE KEY UPDATE kind = VALUES(kind), last_net = VALUES(last_net), last_vat = VALUES(last_vat), use_count = use_count + ' . $bump . ', last_used = NOW()');
+    foreach ($items as $sort => [$kind, $desc, $qty, $price, $vat, $lineNet, $lineGross]) {
+        $ins->bind_param('issdddddi', $id, $kind, $desc, $qty, $price, $vat, $lineNet, $lineGross, $sort);
+        $ins->execute();
+        $sug->bind_param('ssdd', $desc, $kind, $price, $vat);
+        $sug->execute();
+    }
+    $ins->close();
+    $sug->close();
+    $conn->commit();
+} catch (Throwable $e) {
+    $conn->rollback();
+    error_log('save_document: ' . $e->getMessage());
+    fail_redirect('Nie udało się zapisać dokumentu.', $back);
+}
+
+$num = $conn->query('SELECT `number` FROM documents WHERE document_id = ' . (int)$id)->fetch_assoc()['number'] ?? $id;
+audit_log($conn, $user, 'dokument_' . $action, $num);
+flash_set('settings_ok', 'Zapisano dokument ' . $num . '.');
+header('Location: ../edit.php?id=' . $id);
+exit;

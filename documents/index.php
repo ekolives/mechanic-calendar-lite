@@ -1,0 +1,128 @@
+<?php
+require_once __DIR__ . '/_bootstrap.php';
+
+$q = trim((string)($_GET['q'] ?? ''));
+$type = (int)($_GET['type'] ?? 0);
+$page = max(1, (int)($_GET['page'] ?? 1));
+$perPage = 50;
+
+$where = [];
+$types = '';
+$params = [];
+if ($q !== '') {
+    $like = '%' . addcslashes($q, '%_\\') . '%';
+    $norm = '%' . addcslashes(doc_normalize($q), '%_\\') . '%';
+    $where[] = '(customer_name LIKE ? OR phone LIKE ? OR `number` LIKE ? OR vin_norm LIKE ? OR plate_norm LIKE ? OR make_model LIKE ?)';
+    $types .= 'ssssss';
+    array_push($params, $like, $like, $like, $norm, $norm, $like);
+}
+if ($type === DOC_TYPE_QUOTE || $type === DOC_TYPE_WORK_DONE) {
+    $where[] = 'doc_type = ?';
+    $types .= 'i';
+    $params[] = $type;
+}
+$whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+
+$stmt = $conn->prepare("SELECT COUNT(*) AS c FROM documents $whereSql");
+if ($params) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$total = (int)$stmt->get_result()->fetch_assoc()['c'];
+$stmt->close();
+
+$pages = max(1, (int)ceil($total / $perPage));
+$page = min($page, $pages);
+$offset = ($page - 1) * $perPage;
+
+$stmt = $conn->prepare("SELECT document_id, doc_type, `number`, doc_date, valid_until, customer_name, phone, make_model, total
+    FROM documents $whereSql ORDER BY doc_date DESC, document_id DESC LIMIT ? OFFSET ?");
+$types2 = $types . 'ii';
+$params2 = array_merge($params, [$perPage, $offset]);
+$stmt->bind_param($types2, ...$params2);
+$stmt->execute();
+$rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
+
+$pageTitle = 'Dokumenty';
+include __DIR__ . '/_header.php';
+$today = date('Y-m-d');
+$qs = static fn(array $extra): string => http_build_query(array_merge(['q' => $q, 'type' => $type ?: ''], $extra));
+?>
+<section class="settings-card">
+    <div class="settings-card-head">
+        <h2>Wyceny i wykonane prace</h2>
+    </div>
+
+    <form method="get" class="docs-toolbar">
+        <div class="settings-field">
+            <label for="q">Szukaj (klient, telefon, VIN, nr rej., numer)</label>
+            <input id="q" type="text" name="q" value="<?php echo $h($q); ?>" autofocus>
+        </div>
+        <div class="settings-field docs-field-type">
+            <label for="type">Typ</label>
+            <select id="type" name="type">
+                <option value="0">Wszystkie</option>
+                <option value="<?php echo DOC_TYPE_QUOTE; ?>" <?php echo $type === DOC_TYPE_QUOTE ? 'selected' : ''; ?>>Wyceny</option>
+                <option value="<?php echo DOC_TYPE_WORK_DONE; ?>" <?php echo $type === DOC_TYPE_WORK_DONE ? 'selected' : ''; ?>>Wykonane prace</option>
+            </select>
+        </div>
+        <div class="docs-toolbar-actions">
+            <button type="submit" class="settings-btn">Filtruj</button>
+            <a href="edit.php?type=<?php echo DOC_TYPE_QUOTE; ?>" class="settings-btn settings-btn-primary">+ Nowa wycena</a>
+            <a href="edit.php?type=<?php echo DOC_TYPE_WORK_DONE; ?>" class="settings-btn settings-btn-primary">+ Nowe wykonane prace</a>
+        </div>
+    </form>
+
+    <div class="settings-table-wrap">
+        <table class="settings-table">
+            <thead>
+                <tr>
+                    <th>Numer</th>
+                    <th>Typ</th>
+                    <th>Data</th>
+                    <th>Klient</th>
+                    <th>Telefon</th>
+                    <th>Pojazd</th>
+                    <th class="docs-num">Brutto</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php if (!$rows): ?>
+                    <tr><td colspan="8" class="docs-empty">Brak dokumentów.</td></tr>
+                <?php endif; ?>
+                <?php foreach ($rows as $r):
+                    $isQuote = (int)$r['doc_type'] === DOC_TYPE_QUOTE;
+                    $expired = $isQuote && $r['valid_until'] && $r['valid_until'] < $today;
+                ?>
+                    <tr>
+                        <td><a href="edit.php?id=<?php echo (int)$r['document_id']; ?>"><strong><?php echo $h($r['number']); ?></strong></a></td>
+                        <td>
+                            <span class="docs-badge <?php echo $isQuote ? '' : 'docs-badge-done'; ?>"><?php echo $h(doc_type_label((int)$r['doc_type'])); ?></span>
+                            <?php if ($expired): ?><span class="docs-badge docs-badge-expired">po terminie</span><?php endif; ?>
+                        </td>
+                        <td><?php echo $h($r['doc_date']); ?></td>
+                        <td><?php echo $h($r['customer_name']); ?></td>
+                        <td><?php echo $h($r['phone']); ?></td>
+                        <td><?php echo $h($r['make_model']); ?></td>
+                        <td class="docs-num"><strong><?php echo $h(doc_money($r['total'])); ?></strong></td>
+                        <td class="settings-actions">
+                            <a class="settings-btn" href="edit.php?id=<?php echo (int)$r['document_id']; ?>">Edytuj</a>
+                            <a class="settings-btn" href="print.php?id=<?php echo (int)$r['document_id']; ?>" target="_blank" rel="noopener">Drukuj</a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+
+    <?php if ($pages > 1): ?>
+        <p class="docs-related">
+            Strona <?php echo $page; ?> / <?php echo $pages; ?> (<?php echo $total; ?> dok.)
+            <?php if ($page > 1): ?> <a href="?<?php echo $h($qs(['page' => $page - 1])); ?>">← Poprzednia</a><?php endif; ?>
+            <?php if ($page < $pages): ?> <a href="?<?php echo $h($qs(['page' => $page + 1])); ?>">Następna →</a><?php endif; ?>
+        </p>
+    <?php endif; ?>
+</section>
+<?php include __DIR__ . '/_footer.php'; ?>
