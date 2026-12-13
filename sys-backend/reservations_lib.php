@@ -29,8 +29,10 @@ function reservation_create(mysqli $conn, int $userId, string $userName, array $
     $nip = trim((string)($r['nip'] ?? ''));
     $vin = trim((string)($r['vin'] ?? ''));
     $plate = trim((string)($r['plate'] ?? ''));
-    $odometer = trim((string)($r['odometer'] ?? ''));
-    $odometerParam = $odometer === '' ? null : $odometer;
+    // calendar_slots.odometer jest liczbą całkowitą, a w dokumencie przebieg to tekst ("200 000", "200000 km"):
+    // bierzemy same cyfry, a przy braku cyfr (lub wartości spoza zakresu int) zostawiamy pole puste
+    $odometerDigits = preg_replace('/\D+/', '', (string)($r['odometer'] ?? '')) ?? '';
+    $odometerParam = ($odometerDigits !== '' && strlen($odometerDigits) <= 9) ? (int)$odometerDigits : null;
 
     $mechanic = null;
     if ($mechanicId > 0) {
@@ -80,7 +82,7 @@ function reservation_create(mysqli $conn, int $userId, string $userName, array $
              sys_updatedby, sys_submiter, sys_createdate, sys_updatedate)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())'
     );
-    $stmt->bind_param('issssssssissii', $mechanicId, $slotDate, $slotStart, $slotEnd, $title, $reservation_description,
+    $stmt->bind_param('issssssssiiiii', $mechanicId, $slotDate, $slotStart, $slotEnd, $title, $reservation_description,
         $phone, $vin, $plate, $state, $nip, $odometerParam, $userId, $userId);
     if (!$stmt->execute()) {
         $stmt->close();
