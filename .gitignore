@@ -15,3 +15,6 @@ sys-backend/maintenance.lock
 # Pliki generowane / diagnostyczne
 /release-files.json
 /check.php
+
+# Instrukcje dla asystenta (lokalne, nie do repozytorium)
+CLAUDE.md
