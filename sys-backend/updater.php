@@ -82,6 +82,65 @@ function update_url_allowed(string $url): bool
     return false;
 }
 
+/** Nagłówki ostatniej odpowiedzi (po przekierowaniach) z listy surowych linii: nazwa małymi literami => wartość. */
+function update_parse_headers(array $lines): array
+{
+    $h = [];
+    foreach ($lines as $line) {
+        $line = trim((string)$line);
+        if (preg_match('#^HTTP/\S+\s+\d{3}#', $line)) {
+            $h = [];  // nowa odpowiedź (np. po przekierowaniu) - zaczynamy od zera
+        } elseif (strpos($line, ':') !== false) {
+            [$k, $v] = explode(':', $line, 2);
+            $h[strtolower(trim($k))] = trim($v);
+        }
+    }
+    return $h;
+}
+
+/**
+ * Czytelny opis błędu HTTP z GitHuba. Odróżnia wyczerpany limit zapytań (z godziną odnowienia) od innych odmów,
+ * a przy innych podaje komunikat samego GitHuba, żeby nie zgadywać przyczyny.
+ */
+function update_describe_http_error(int $code, array $headers, string $body, ?int $now = null): string
+{
+    $now = $now ?? time();
+    $msg = '';
+    $json = json_decode($body, true);
+    if (is_array($json) && isset($json['message']) && is_string($json['message'])) {
+        $msg = $json['message'];
+    } elseif ($body !== '' && stripos($body, '<html') === false) {
+        $msg = $body;
+    }
+    $msg = trim(preg_replace('/\s+/', ' ', mb_substr($msg, 0, 300)));
+
+    if ($code === 404) {
+        return 'Nie znaleziono wydania na GitHubie (HTTP 404).';
+    }
+    if ($code === 403 || $code === 429) {
+        $remaining = $headers['x-ratelimit-remaining'] ?? null;
+        $reset = isset($headers['x-ratelimit-reset']) ? (int)$headers['x-ratelimit-reset'] : 0;
+        $retry = isset($headers['retry-after']) ? (int)$headers['retry-after'] : 0;
+        $limit = $headers['x-ratelimit-limit'] ?? '60';
+        $isRate = $remaining === '0' || $code === 429 || $retry > 0 || stripos($msg, 'rate limit') !== false;
+
+        if ($isRate) {
+            if ($reset > $now) {
+                $when = 'Limit odnowi się za ok. ' . max(1, (int)ceil(($reset - $now) / 60)) . ' min (o ' . date('H:i', $reset) . ' czasu serwera).';
+            } elseif ($retry > 0) {
+                $when = 'Spróbuj ponownie za ok. ' . max(1, (int)ceil($retry / 60)) . ' min.';
+            } else {
+                $when = 'Spróbuj ponownie za godzinę.';
+            }
+            return 'Wyczerpano limit zapytań do GitHuba (' . $limit . ' na godzinę dla adresu IP tego serwera, a na współdzielonym hostingu dzieli go wiele stron). ' . $when;
+        }
+        return 'GitHub odrzucił zapytanie (HTTP ' . $code . ')' . ($msg !== '' ? ': ' . $msg : '')
+            . '. To nie wygląda na limit zapytań - możliwa blokada adresu IP serwera lub zapory hostingu.'
+            . ($remaining !== null ? ' Pozostało zapytań: ' . $remaining . '.' : '');
+    }
+    return 'GitHub zwrócił błąd HTTP ' . $code . ($msg !== '' ? ': ' . $msg : '') . '.';
+}
+
 /**
  * Pobiera adres HTTPS (certyfikat jest weryfikowany). Bez $dest zwraca treść, z $dest zapisuje do pliku i zwraca true.
  * Odpowiedź większa niż $maxBytes jest odrzucana.
@@ -99,6 +158,7 @@ function update_http_get(string $url, int $maxBytes, ?string $dest = null)
     $body = '';
     $size = 0;
     $tooBig = false;
+    $rawHeaders = [];
 
     try {
         if (function_exists('curl_init')) {
@@ -114,6 +174,10 @@ function update_http_get(string $url, int $maxBytes, ?string $dest = null)
                 CURLOPT_HTTPHEADER => [$isApi ? 'Accept: application/vnd.github+json' : 'Accept: */*'],
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_HEADERFUNCTION => static function ($ch, $line) use (&$rawHeaders) {
+                    $rawHeaders[] = $line;
+                    return strlen($line);
+                },
                 CURLOPT_WRITEFUNCTION => static function ($ch, $data) use (&$body, &$size, &$tooBig, $out, $maxBytes) {
                     $size += strlen($data);
                     if ($size > $maxBytes) {
@@ -149,7 +213,8 @@ function update_http_get(string $url, int $maxBytes, ?string $dest = null)
                 throw new RuntimeException('Nie udało się połączyć z GitHubem.');
             }
             $code = 0;
-            foreach ($http_response_header ?? [] as $h) {
+            $rawHeaders = $http_response_header ?? [];
+            foreach ($rawHeaders as $h) {
                 if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) {
                     $code = (int)$m[1];  // ostatni status (po przekierowaniach)
                 }
@@ -182,15 +247,10 @@ function update_http_get(string $url, int $maxBytes, ?string $dest = null)
     }
     if ($code !== 200) {
         if ($dest !== null) {
+            $body = (string)@file_get_contents($dest, false, null, 0, 4096);  // treść błędu trafiła do pliku docelowego
             @unlink($dest);
         }
-        if ($code === 403 || $code === 429) {
-            throw new RuntimeException('GitHub odrzucił zapytanie (limit zapytań). Spróbuj za godzinę.');
-        }
-        if ($code === 404) {
-            throw new RuntimeException('Nie znaleziono wydania na GitHubie (HTTP 404).');
-        }
-        throw new RuntimeException('GitHub zwrócił błąd HTTP ' . $code . '.');
+        throw new RuntimeException(update_describe_http_error($code, update_parse_headers($rawHeaders), mb_substr((string)$body, 0, 4096)));
     }
     return $dest !== null ? true : $body;
 }

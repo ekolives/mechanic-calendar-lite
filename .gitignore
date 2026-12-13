@@ -11,3 +11,7 @@ ideas
 tools/
 backups/
 sys-backend/maintenance.lock
+
+# Pliki generowane / diagnostyczne
+/release-files.json
+/check.php
