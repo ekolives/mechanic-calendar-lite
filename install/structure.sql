@@ -574,6 +574,19 @@ CREATE TABLE IF NOT EXISTS `document_settings` (
   PRIMARY KEY (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE IF NOT EXISTS `schema_migrations` (
+  `id` varchar(100) NOT NULL,
+  `applied_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `applied_by` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Świeża instalacja ma już pełny schemat aktualnej wersji, więc migracje do niej włącznie są oznaczone jako wykonane.
+-- Przy każdej nowej migracji w migrations/ dopisz tu jej id.
+INSERT IGNORE INTO `schema_migrations` (`id`, `applied_by`) VALUES
+('0001_documents_module_and_missing_columns', 'install'),
+('0002_documents_net_vat_gross', 'install');
+
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
