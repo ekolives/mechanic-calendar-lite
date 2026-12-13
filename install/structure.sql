@@ -605,7 +605,16 @@ CREATE TABLE IF NOT EXISTS `app_meta` (
 INSERT IGNORE INTO `schema_migrations` (`id`, `applied_by`) VALUES
 ('0001_documents_module_and_missing_columns', 'install'),
 ('0002_documents_net_vat_gross', 'install'),
-('0003_app_meta_installation_id', 'install');
+('0003_app_meta_installation_id', 'install'),
+('0004_documents_slot_and_hours', 'install'),
+('0005_documents_phone_norm', 'install'),
+('0006_documents_status', 'install'),
+('0007_documents_decision', 'install'),
+('0008_documents_discount', 'install'),
+('0009_documents_item_unit', 'install'),
+('0010_documents_customer_address', 'install'),
+('0011_users_docs_access', 'install'),
+('0012_documents_price_mode', 'install');
 
 COMMIT;
 
