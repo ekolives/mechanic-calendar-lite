@@ -19,7 +19,7 @@ function doc_render_html(mysqli $conn, int $id, bool $forEmail = false): ?string
     if (!$doc) {
         return null;
     }
-    $stmt = $conn->prepare('SELECT kind, description, unit, qty, unit_net, vat_rate, discount_pct, line_net, line_gross FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+    $stmt = $conn->prepare('SELECT kind, description, unit, qty, unit_net, unit_gross, vat_rate, discount_pct, line_net, line_gross FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -44,11 +44,12 @@ function doc_render_html(mysqli $conn, int $id, bool $forEmail = false): ?string
     }
 
     $docDisc = (float)$doc['discount_pct'];
+    $isGross = ($doc['price_mode'] ?? 'net') === 'gross';
     $rows = '';
     foreach ($items as $i => $it) {
         $rows .= '<tr><td>' . ($i + 1) . '</td><td>' . $e($it['description']) . '</td>'
             . '<td>' . ($it['kind'] === 'part' ? 'Towar' : 'Usługa') . '</td>'
-            . '<td class="r">' . $e($fmtQty($it['qty']) . ' ' . $it['unit']) . '</td><td class="r">' . $e(doc_money($it['unit_net'])) . '</td>'
+            . '<td class="r">' . $e($fmtQty($it['qty']) . ' ' . $it['unit']) . '</td><td class="r">' . $e(doc_money($isGross ? $it['unit_gross'] : $it['unit_net'])) . '</td>'
             . '<td class="r">' . ((float)$it['discount_pct'] > 0 ? $e($fmtQty($it['discount_pct'])) . '%' : '&ndash;') . '</td>'
             . '<td class="r">' . $e($fmtQty($it['vat_rate'])) . '%</td><td class="r">' . $e(doc_money($it['line_gross'])) . '</td></tr>';
     }
@@ -59,6 +60,7 @@ function doc_render_html(mysqli $conn, int $id, bool $forEmail = false): ?string
     }
 
     $vals = [
+        'price_header' => $isGross ? 'Cena brutto' : 'Cena netto',
         'doc_title' => $e(doc_type_label((int)$doc['doc_type'])),
         'number' => $e($doc['number']),
         'doc_date' => $e($doc['doc_date']),

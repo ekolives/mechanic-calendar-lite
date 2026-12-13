@@ -22,7 +22,7 @@ if ($id > 0) {
         http_response_code(404);
         die('Nie znaleziono dokumentu');
     }
-    $stmt = $conn->prepare('SELECT kind, description, unit, qty, unit_net, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+    $stmt = $conn->prepare('SELECT kind, description, unit, qty, unit_net, unit_gross, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -37,7 +37,7 @@ if ($id > 0) {
         'valid_until' => date('Y-m-d', strtotime('+' . doc_validity_days($settings) . ' days')),
         'customer_name' => '', 'phone' => '', 'email' => '', 'nip' => '', 'address' => '',
         'vin' => '', 'plate' => '', 'make_model' => '', 'odometer' => '', 'notes' => '', 'total' => 0, 'total_net' => 0,
-        'source_document_id' => null, 'discount_pct' => 0, 'status' => DOC_STATUS_DRAFT, 'decision' => DOC_DECISION_PENDING,
+        'source_document_id' => null, 'discount_pct' => 0, 'price_mode' => 'net', 'status' => DOC_STATUS_DRAFT, 'decision' => DOC_DECISION_PENDING,
     ];
 
     // Wstępne dane z rezerwacji w kalendarzu (przycisk w modalu rezerwacji)
@@ -67,11 +67,11 @@ if ($id > 0) {
         $src = $stmt->get_result()->fetch_assoc();
         $stmt->close();
         if ($src) {
-            foreach (['customer_name', 'phone', 'email', 'nip', 'address', 'vin', 'plate', 'make_model', 'odometer', 'notes'] as $f) {
+            foreach (['customer_name', 'phone', 'email', 'nip', 'address', 'vin', 'plate', 'make_model', 'odometer', 'notes', 'price_mode'] as $f) {
                 $doc[$f] = $src[$f];
             }
             $doc['source_document_id'] = (int)$src['document_id'];
-            $stmt = $conn->prepare('SELECT kind, description, unit, qty, unit_net, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+            $stmt = $conn->prepare('SELECT kind, description, unit, qty, unit_net, unit_gross, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
             $stmt->bind_param('i', $fromDoc);
             $stmt->execute();
             $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -85,7 +85,7 @@ $formData = is_string($formToken) ? ($_SESSION['document_form'][$formToken] ?? n
 if (is_array($formData)) {
     unset($_SESSION['document_form'][$formToken]);
     foreach (['doc_date', 'valid_until', 'customer_name', 'phone', 'email', 'nip', 'address', 'vin', 'plate',
-        'make_model', 'odometer', 'notes', 'source_document_id', 'discount_pct'] as $field) {
+        'make_model', 'odometer', 'notes', 'source_document_id', 'discount_pct', 'price_mode'] as $field) {
         if (isset($formData[$field]) && is_string($formData[$field])) {
             $doc[$field] = $formData[$field];
         }
@@ -101,6 +101,7 @@ if (is_array($formData)) {
             'unit' => $formData['item_unit'][$i] ?? '',
             'qty' => $formData['item_qty'][$i] ?? '',
             'unit_net' => $formData['item_price'][$i] ?? '',
+            'unit_gross' => $formData['item_gross'][$i] ?? '',
             'vat_rate' => $formData['item_vat'][$i] ?? DOC_DEFAULT_VAT,
             'discount_pct' => $formData['item_disc'][$i] ?? '',
         ];
@@ -108,7 +109,7 @@ if (is_array($formData)) {
 }
 
 if (!$items) {
-    $items = [['kind' => 'part', 'description' => '', 'unit' => 'szt.', 'qty' => '1', 'unit_net' => '', 'vat_rate' => DOC_DEFAULT_VAT, 'discount_pct' => '']];
+    $items = [['kind' => 'part', 'description' => '', 'unit' => 'szt.', 'qty' => '1', 'unit_net' => '', 'unit_gross' => '', 'vat_rate' => DOC_DEFAULT_VAT, 'discount_pct' => '']];
 }
 
 $isQuote = (int)$doc['doc_type'] === DOC_TYPE_QUOTE;
@@ -224,6 +225,11 @@ include __DIR__ . '/_header.php';
 
     <section class="settings-card">
         <div class="settings-card-head"><h2>Pozycje</h2></div>
+        <div class="docs-pricemode" role="radiogroup" aria-label="Ceny w">
+            <span>Ceny w:</span>
+            <label><input type="radio" name="price_mode" value="net" <?php echo ($doc['price_mode'] ?? 'net') !== 'gross' ? 'checked' : ''; ?>> netto</label>
+            <label><input type="radio" name="price_mode" value="gross" <?php echo ($doc['price_mode'] ?? 'net') === 'gross' ? 'checked' : ''; ?>> brutto</label>
+        </div>
         <table class="docs-items" id="itemsTable">
             <thead>
                 <tr>
@@ -232,9 +238,10 @@ include __DIR__ . '/_header.php';
                     <th class="col-qty">Ilość</th>
                     <th class="col-unit">Jedn.</th>
                     <th class="col-price">Cena netto</th>
+                    <th class="col-gross">Cena brutto</th>
                     <th class="col-disc">Rabat %</th>
                     <th class="col-vat">VAT</th>
-                    <th class="col-sum">Brutto</th>
+                    <th class="col-sum">Wartość brutto</th>
                     <th class="col-del"></th>
                 </tr>
             </thead>
@@ -258,6 +265,7 @@ include __DIR__ . '/_header.php';
                             </select>
                         </td>
                         <td class="col-price"><input type="text" inputmode="decimal" name="item_price[]" value="<?php echo $h(is_array($formData) || $it['unit_net'] === '' ? $it['unit_net'] : number_format((float)$it['unit_net'], 2, '.', '')); ?>"></td>
+                        <td class="col-gross"><input type="text" inputmode="decimal" name="item_gross[]" value="<?php echo $h(is_array($formData) || $it['unit_gross'] === '' ? $it['unit_gross'] : number_format((float)$it['unit_gross'], 2, '.', '')); ?>"></td>
                         <td class="col-disc"><input type="text" inputmode="decimal" name="item_disc[]" value="<?php echo $h(((float)$it['discount_pct']) > 0 || is_array($formData) ? rtrim(rtrim(number_format((float)$it['discount_pct'], 2, '.', ''), '0'), '.') : ''); ?>" placeholder="0"></td>
                         <td class="col-vat">
                             <select name="item_vat[]">

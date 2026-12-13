@@ -12,7 +12,7 @@ if ($type !== DOC_TYPE_QUOTE && $type !== DOC_TYPE_WORK_DONE) {
 
 $fail = static function (string $message) use ($back): void {
     $fields = ['doc_date', 'valid_until', 'customer_name', 'phone', 'email', 'nip', 'address', 'vin', 'plate',
-        'make_model', 'odometer', 'notes', 'source_document_id', 'item_kind', 'item_desc', 'item_qty', 'item_unit', 'item_price', 'item_vat', 'item_disc', 'discount_pct'];
+        'make_model', 'odometer', 'notes', 'source_document_id', 'item_kind', 'item_desc', 'item_qty', 'item_unit', 'item_price', 'item_gross', 'price_mode', 'item_vat', 'item_disc', 'discount_pct'];
     $token = bin2hex(random_bytes(16));
     $_SESSION['document_form'][$token] = array_intersect_key($_POST, array_flip($fields));
     fail_redirect($message, $back . '&form=' . $token);
@@ -79,6 +79,10 @@ $descs = (array)($_POST['item_desc'] ?? []);
 $qtys = (array)($_POST['item_qty'] ?? []);
 $units = (array)($_POST['item_unit'] ?? []);
 $prices = (array)($_POST['item_price'] ?? []);
+$priceMode = (($_POST['price_mode'] ?? 'net') === 'gross') ? 'gross' : 'net';
+if ($priceMode === 'gross') {
+    $prices = (array)($_POST['item_gross'] ?? []); // w trybie brutto użytkownik wpisuje cenę brutto, netto jest wyliczane
+}
 $vats = (array)($_POST['item_vat'] ?? []);
 $discs = (array)($_POST['item_disc'] ?? []);
 $docDiscRaw = trim((string)($_POST['discount_pct'] ?? ''));
@@ -126,10 +130,22 @@ foreach ($descs as $i => $d) {
         $fail('Rabat w pozycji „' . $desc . '” musi być z zakresu 0–100%.');
     }
     $disc = round($disc, 2);
-    [$lineNet, $lineGross] = doc_line_amounts(round($qty, 2), round($price, 2), (float)$vat, $disc);
-    $items[] = [$kind, $desc, $unit, round($qty, 2), round($price, 2), (float)$vat, $disc, $lineNet, $lineGross];
-    // sumy dokumentu: rabat na całość nakładany osobno na każdą pozycję (VAT liczony od zaokrąglonej netto pozycji)
-    [$finalNet, $finalGross] = doc_apply_doc_discount($lineNet, (float)$vat, $docDisc);
+    $qty = round($qty, 2);
+    $price = round($price, 2);
+    if ($priceMode === 'gross') {
+        $unitGross = $price;
+        $unitNet = round($price / (1 + $vat / 100), 2);
+        [$lineNet, $lineGross] = doc_line_amounts_gross($qty, $unitGross, (float)$vat, $disc);
+        // sumy dokumentu: rabat na całość nakładany osobno na każdą pozycję (od brutto, netto = brutto / (1 + VAT))
+        [$finalNet, $finalGross] = doc_apply_doc_discount($lineGross, (float)$vat, $docDisc, 'gross');
+    } else {
+        $unitNet = $price;
+        $unitGross = round($price * (1 + $vat / 100), 2);
+        [$lineNet, $lineGross] = doc_line_amounts($qty, $unitNet, (float)$vat, $disc);
+        // sumy dokumentu: rabat na całość nakładany osobno na każdą pozycję (VAT liczony od zaokrąglonej netto pozycji)
+        [$finalNet, $finalGross] = doc_apply_doc_discount($lineNet, (float)$vat, $docDisc);
+    }
+    $items[] = [$kind, $desc, $unit, $qty, $unitNet, $unitGross, (float)$vat, $disc, $lineNet, $lineGross];
     $totalNet += $finalNet;
     $total += $finalGross;
 }
@@ -166,9 +182,9 @@ try {
         }
 
         $stmt = $conn->prepare('UPDATE documents SET sys_updatedby = ?, doc_date = ?, valid_until = ?, customer_name = ?, phone = ?, phone_norm = ?, email = ?, nip = ?, address = ?,
-            vin = ?, vin_norm = ?, plate = ?, plate_norm = ?, make_model = ?, odometer = ?, notes = ?, discount_pct = ?, total_net = ?, total = ? WHERE document_id = ?');
-        $stmt->bind_param('ssssssssssssssssdddi', $user, $docDate, $validParam, $customer, $phone, $phoneNorm, $email, $nip, $address,
-            $vin, $vinNorm, $plate, $plateNorm, $makeModel, $odometer, $notes, $docDisc, $totalNet, $total, $id);
+            vin = ?, vin_norm = ?, plate = ?, plate_norm = ?, make_model = ?, odometer = ?, notes = ?, discount_pct = ?, price_mode = ?, total_net = ?, total = ? WHERE document_id = ?');
+        $stmt->bind_param(str_repeat('s', 16) . 'dsddi', $user, $docDate, $validParam, $customer, $phone, $phoneNorm, $email, $nip, $address,
+            $vin, $vinNorm, $plate, $plateNorm, $makeModel, $odometer, $notes, $docDisc, $priceMode, $totalNet, $total, $id);
         $stmt->execute();
         $stmt->close();
 
@@ -180,23 +196,23 @@ try {
     } else {
         $number = doc_next_number($conn, $type, $docDate);
         $stmt = $conn->prepare('INSERT INTO documents (sys_submiter, sys_updatedby, doc_type, `number`, doc_date, valid_until, customer_name, phone, phone_norm, email, nip, address,
-            vin, vin_norm, plate, plate_norm, make_model, odometer, notes, discount_pct, total_net, total, source_document_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-        $stmt->bind_param('ssi' . str_repeat('s', 16) . 'dddi', $user, $user, $type, $number, $docDate, $validParam, $customer, $phone, $phoneNorm, $email, $nip, $address,
-            $vin, $vinNorm, $plate, $plateNorm, $makeModel, $odometer, $notes, $docDisc, $totalNet, $total, $sourceParam);
+            vin, vin_norm, plate, plate_norm, make_model, odometer, notes, discount_pct, price_mode, total_net, total, source_document_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $stmt->bind_param('ssi' . str_repeat('s', 16) . 'dsddi', $user, $user, $type, $number, $docDate, $validParam, $customer, $phone, $phoneNorm, $email, $nip, $address,
+            $vin, $vinNorm, $plate, $plateNorm, $makeModel, $odometer, $notes, $docDisc, $priceMode, $totalNet, $total, $sourceParam);
         $stmt->execute();
         $id = (int)$conn->insert_id;
         $stmt->close();
         $action = 'utworzenie';
     }
 
-    $ins = $conn->prepare('INSERT INTO document_items (document_id, kind, description, unit, qty, unit_net, vat_rate, discount_pct, line_net, line_gross, sort) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+    $ins = $conn->prepare('INSERT INTO document_items (document_id, kind, description, unit, qty, unit_net, unit_gross, vat_rate, discount_pct, line_net, line_gross, sort) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
     $bump = ($action === 'utworzenie') ? 1 : 0; // licznik użyć rośnie tylko przy nowym dokumencie, nie przy edycji
     $sug = $conn->prepare('INSERT INTO item_suggestions (description, kind, last_net, last_vat, use_count, last_used) VALUES (?,?,?,?,1,NOW())
         ON DUPLICATE KEY UPDATE kind = VALUES(kind), last_net = VALUES(last_net), last_vat = VALUES(last_vat), use_count = use_count + ' . $bump . ', last_used = NOW()');
-    foreach ($items as $sort => [$kind, $desc, $unit, $qty, $price, $vat, $disc, $lineNet, $lineGross]) {
-        $ins->bind_param('isssddddddi', $id, $kind, $desc, $unit, $qty, $price, $vat, $disc, $lineNet, $lineGross, $sort);
+    foreach ($items as $sort => [$kind, $desc, $unit, $qty, $unitNet, $unitGross, $vat, $disc, $lineNet, $lineGross]) {
+        $ins->bind_param('isssdddddddi', $id, $kind, $desc, $unit, $qty, $unitNet, $unitGross, $vat, $disc, $lineNet, $lineGross, $sort);
         $ins->execute();
-        $sug->bind_param('ssdd', $desc, $kind, $price, $vat);
+        $sug->bind_param('ssdd', $desc, $kind, $unitNet, $vat);
         $sug->execute();
     }
     $ins->close();

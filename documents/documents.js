@@ -13,19 +13,46 @@
         return n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     }
     function round2(n) { return Math.round(n * 100) / 100; }
+    function priceMode() {
+        var r = form.querySelector('[name="price_mode"]:checked');
+        return r ? r.value : 'net';
+    }
+    function money(n) { return n.toFixed(2); }
+    // Dwa pola ceny w wierszu: wpisywane jest tylko to, w którym liczymy (netto lub brutto), drugie jest zablokowane i wyliczane.
+    // Wzory są takie same jak na serwerze (documents_lib.php), więc suma na ekranie = suma po zapisie.
     function recalc() {
         var totalNet = 0, totalGross = 0;
+        var gross = priceMode() === 'gross';
         var docDisc = Math.min(100, Math.max(0, num(document.getElementById('discount_pct').value)));
         body.querySelectorAll('.docs-row').forEach(function (row) {
             var qty = num(row.querySelector('[name="item_qty[]"]').value || 1);
             var disc = Math.min(100, Math.max(0, num(row.querySelector('[name="item_disc[]"]').value)));
-            var net = round2(qty * num(row.querySelector('[name="item_price[]"]').value) * (1 - disc / 100));
             var vat = num(row.querySelector('[name="item_vat[]"]').value);
-            row.querySelector('.js-gross').textContent = fmt(round2(net * (1 + vat / 100)));
-            // sumy: rabat na cały dokument nakładany osobno na każdą pozycję (jak na serwerze)
-            var fNet = round2(net * (1 - docDisc / 100));
+            var netIn = row.querySelector('[name="item_price[]"]');
+            var grossIn = row.querySelector('[name="item_gross[]"]');
+            netIn.readOnly = gross;
+            grossIn.readOnly = !gross;
+            netIn.classList.toggle('docs-calc', gross);
+            grossIn.classList.toggle('docs-calc', !gross);
+            var lineNet, lineGross, fNet, fGross;
+            if (gross) {
+                var unitGross = num(grossIn.value);
+                netIn.value = grossIn.value.trim() === '' ? '' : money(round2(unitGross / (1 + vat / 100)));
+                lineGross = round2(qty * unitGross * (1 - disc / 100));
+                lineNet = round2(lineGross / (1 + vat / 100));
+                fGross = round2(lineGross * (1 - docDisc / 100));
+                fNet = round2(fGross / (1 + vat / 100));
+            } else {
+                var unitNet = num(netIn.value);
+                grossIn.value = netIn.value.trim() === '' ? '' : money(round2(unitNet * (1 + vat / 100)));
+                lineNet = round2(qty * unitNet * (1 - disc / 100));
+                lineGross = round2(lineNet * (1 + vat / 100));
+                fNet = round2(lineNet * (1 - docDisc / 100));
+                fGross = round2(fNet * (1 + vat / 100));
+            }
+            row.querySelector('.js-gross').textContent = fmt(lineGross);
             totalNet += fNet;
-            totalGross += round2(fNet * (1 + vat / 100));
+            totalGross += fGross;
         });
         totalNet = round2(totalNet);
         totalGross = round2(totalGross);
@@ -66,6 +93,7 @@
     document.getElementById('discount_pct').addEventListener('input', recalc);
     body.addEventListener('input', recalc);
     body.addEventListener('change', recalc);
+    form.querySelectorAll('[name="price_mode"]').forEach(function (r) { r.addEventListener('change', recalc); });
     // zmiana rodzaju pozycji przełącza domyślną jednostkę (szt. <-> godz.), ale nie rusza ręcznie wybranej (l, kpl., m, kg)
     body.addEventListener('change', function (e) {
         if (e.target.name !== 'item_kind[]') { return; }
@@ -90,12 +118,14 @@
         row.querySelector('[name="item_kind[]"]').value = h.kind === 'part' ? 'part' : 'labor';
         var uSel = row.querySelector('[name="item_unit[]"]');
         if (uSel.value === 'szt.' || uSel.value === 'godz.') { uSel.value = h.kind === 'part' ? 'szt.' : 'godz.'; }
-        var price = row.querySelector('[name="item_price[]"]');
+        var inGross = priceMode() === 'gross';
+        var price = row.querySelector(inGross ? '[name="item_gross[]"]' : '[name="item_price[]"]');
         if (!price.value) {
-            price.value = Number(h.last_net).toFixed(2);
             var vatSel = row.querySelector('[name="item_vat[]"]');
             var want = String(Math.round(Number(h.last_vat)));
             if (vatSel.querySelector('option[value="' + want + '"]')) { vatSel.value = want; }
+            var lastNet = Number(h.last_net);
+            price.value = (inGross ? round2(lastNet * (1 + num(vatSel.value) / 100)) : lastNet).toFixed(2);
         }
         hide();
         recalc();

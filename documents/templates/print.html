@@ -11,7 +11,7 @@
     {{customer_name}} {{phone}} {{email}} {{nip}} {{address}} {{vin}} {{plate}} {{make_model}} {{odometer}}
     {{notes}}(HTML) {{items}}(HTML, wiersze tabeli)
     {{company_logo}}(HTML) {{company_name}} {{company_address}} {{company_nip}} {{company_phone}} {{company_email}}
-    {{company_footer}}(HTML) {{rodo_clause}}(HTML)
+    {{company_footer}}(HTML) {{rodo_clause}}(HTML) {{price_header}}
 -->
 <style>
   @page { size: A4; margin: 14mm; @bottom-right { content: "Strona " counter(page) " / " counter(pages); font: 10px Arial, sans-serif; color: #555; } }
@@ -95,7 +95,7 @@
 
   <table class="items">
     <thead>
-      <tr><th>Lp.</th><th>Opis</th><th>Rodzaj</th><th class="r">Ilość</th><th class="r">Cena netto</th><th class="r">Rabat</th><th class="r">VAT</th><th class="r">Brutto</th></tr>
+      <tr><th>Lp.</th><th>Opis</th><th>Rodzaj</th><th class="r">Ilość</th><th class="r">{{price_header}}</th><th class="r">Rabat</th><th class="r">VAT</th><th class="r">Brutto</th></tr>
     </thead>
     <tbody>
       {{items}}

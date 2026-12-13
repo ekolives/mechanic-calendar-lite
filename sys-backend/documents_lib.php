@@ -32,11 +32,27 @@ function doc_line_amounts(float $qty, float $unitNet, float $vatRate, float $dis
     return [$net, round($net * (1 + $vatRate / 100), 2)];
 }
 
-/** Rabat na cały dokument nałożony na pozycję (po jej własnym rabacie): [netto, brutto] liczone osobno dla każdej pozycji. */
-function doc_apply_doc_discount(float $lineNet, float $vatRate, float $docDiscountPct): array
+/**
+ * Kwoty pozycji, gdy cena jest wpisywana w BRUTTO: brutto = ilość * cena brutto * (1 - rabat), netto = brutto / (1 + VAT).
+ * Dzięki temu kwota brutto jest dokładnie taka, jak wpisał użytkownik (bez błędu zaokrągleń z przeliczania przez netto).
+ */
+function doc_line_amounts_gross(float $qty, float $unitGross, float $vatRate, float $discountPct = 0.0): array
 {
-    $net = round($lineNet * (1 - $docDiscountPct / 100), 2);
-    return [$net, round($net * (1 + $vatRate / 100), 2)];
+    $gross = round($qty * $unitGross * (1 - $discountPct / 100), 2);
+    return [round($gross / (1 + $vatRate / 100), 2), $gross];
+}
+
+/**
+ * Rabat na cały dokument nałożony na pozycję (po jej własnym rabacie), osobno dla każdej pozycji: [netto, brutto].
+ * $mode 'net': $lineAmount to netto pozycji, brutto liczone z VAT; 'gross': $lineAmount to brutto pozycji, netto liczone z VAT.
+ */
+function doc_apply_doc_discount(float $lineAmount, float $vatRate, float $docDiscountPct, string $mode = 'net'): array
+{
+    $amount = round($lineAmount * (1 - $docDiscountPct / 100), 2);
+    if ($mode === 'gross') {
+        return [round($amount / (1 + $vatRate / 100), 2), $amount];
+    }
+    return [$amount, round($amount * (1 + $vatRate / 100), 2)];
 }
 
 /** VIN do zapisu: wielkie litery, bez spacji i myślników. */

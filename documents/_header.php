@@ -31,7 +31,7 @@ $languageControls = ob_get_clean();
                 </h3>
 
                 <div class="desktop-toolbar-actions">
-                    <a href="index.php" class="button desktop-toolbar-external-link">Dokumenty</a>
+                    <a href="index.php" class="button desktop-toolbar-external-link">Lista Wycen</a>
                     <?php if (!empty($isAdmin)): ?><a href="settings.php" class="button desktop-toolbar-external-link">Ustawienia dokumentów</a><?php endif; ?>
                     <a href="../table/index.php" class="button desktop-toolbar-external-link">← <?php echo $h($lang_back ?? 'Kalendarz'); ?></a>
                 </div>
