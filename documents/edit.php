@@ -1,5 +1,11 @@
 <?php
 require_once __DIR__ . '/_bootstrap.php';
+/** @var mysqli $conn */
+/** @var string $userName */
+/** @var string $userId */
+
+
+
 
 $settings = doc_settings($conn);
 $id = (int)($_GET['id'] ?? 0);
@@ -71,6 +77,31 @@ if ($id > 0) {
             $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
             $stmt->close();
         }
+    }
+}
+
+$formToken = $_GET['form'] ?? '';
+$formData = is_string($formToken) ? ($_SESSION['document_form'][$formToken] ?? null) : null;
+if (is_array($formData)) {
+    unset($_SESSION['document_form'][$formToken]);
+    foreach (['doc_date', 'valid_until', 'customer_name', 'phone', 'email', 'nip', 'vin', 'plate',
+        'make_model', 'odometer', 'notes', 'source_document_id'] as $field) {
+        if (isset($formData[$field]) && is_string($formData[$field])) {
+            $doc[$field] = $formData[$field];
+        }
+    }
+    $items = [];
+    foreach ((array)($formData['item_desc'] ?? []) as $i => $description) {
+        if (!is_string($description)) {
+            continue;
+        }
+        $items[] = [
+            'kind' => $formData['item_kind'][$i] ?? 'part',
+            'description' => $description,
+            'qty' => $formData['item_qty'][$i] ?? '',
+            'unit_net' => $formData['item_price'][$i] ?? '',
+            'vat_rate' => $formData['item_vat'][$i] ?? DOC_DEFAULT_VAT,
+        ];
     }
 }
 
@@ -193,8 +224,8 @@ include __DIR__ . '/_header.php';
                             </select>
                         </td>
                         <td class="docs-cell-desc"><input type="text" name="item_desc[]" value="<?php echo $h($it['description']); ?>" maxlength="255" autocomplete="off" placeholder="Wpisz min. 3 znaki, aby zobaczyć podpowiedzi"></td>
-                        <td class="col-qty"><input type="text" inputmode="decimal" name="item_qty[]" value="<?php echo $h(rtrim(rtrim(number_format((float)$it['qty'], 2, '.', ''), '0'), '.')); ?>"></td>
-                        <td class="col-price"><input type="text" inputmode="decimal" name="item_price[]" value="<?php echo $it['unit_net'] === '' ? '' : $h(number_format((float)$it['unit_net'], 2, '.', '')); ?>"></td>
+                        <td class="col-qty"><input type="text" inputmode="decimal" name="item_qty[]" value="<?php echo $h(is_array($formData) ? $it['qty'] : rtrim(rtrim(number_format((float)$it['qty'], 2, '.', ''), '0'), '.')); ?>"></td>
+                        <td class="col-price"><input type="text" inputmode="decimal" name="item_price[]" value="<?php echo $h(is_array($formData) || $it['unit_net'] === '' ? $it['unit_net'] : number_format((float)$it['unit_net'], 2, '.', '')); ?>"></td>
                         <td class="col-vat">
                             <select name="item_vat[]">
                                 <?php foreach (DOC_VAT_RATES as $rate): ?>

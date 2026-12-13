@@ -10,6 +10,14 @@ if ($type !== DOC_TYPE_QUOTE && $type !== DOC_TYPE_WORK_DONE) {
     fail_redirect('Nieprawidłowy typ dokumentu.', '../index.php');
 }
 
+$fail = static function (string $message) use ($back): void {
+    $fields = ['doc_date', 'valid_until', 'customer_name', 'phone', 'email', 'nip', 'vin', 'plate',
+        'make_model', 'odometer', 'notes', 'source_document_id', 'item_kind', 'item_desc', 'item_qty', 'item_price', 'item_vat'];
+    $token = bin2hex(random_bytes(16));
+    $_SESSION['document_form'][$token] = array_intersect_key($_POST, array_flip($fields));
+    fail_redirect($message, $back . '&form=' . $token);
+};
+
 $docDate = (string)($_POST['doc_date'] ?? '');
 $validUntil = (string)($_POST['valid_until'] ?? '');
 $customer = trim((string)($_POST['customer_name'] ?? ''));
@@ -27,22 +35,22 @@ $sourceId = (int)($_POST['source_document_id'] ?? 0);
 if ($nip !== '') {
     $nip = doc_clean_nip($nip);
     if (strlen($nip) !== 10) {
-        fail_redirect('NIP musi składać się z dokładnie 10 cyfr.', $back);
+        $fail('NIP musi składać się z dokładnie 10 cyfr.');
     }
 }
 if ($vin !== '') {
     $vin = doc_clean_vin($vin);
     if (!preg_match('/^[A-Z0-9]{17}$/', $vin)) {
-        fail_redirect('VIN musi mieć dokładnie 17 znaków (tylko litery i cyfry).', $back);
+        $fail('VIN musi mieć dokładnie 17 znaków (tylko litery i cyfry).');
     }
 }
 
 if (!is_valid_date($docDate)) {
-    fail_redirect('Nieprawidłowa data dokumentu.', $back);
+    $fail('Nieprawidłowa data dokumentu.');
 }
 if ($type === DOC_TYPE_QUOTE) {
     if ($validUntil !== '' && !is_valid_date($validUntil)) {
-        fail_redirect('Nieprawidłowa data ważności.', $back);
+        $fail('Nieprawidłowa data ważności.');
     }
     if ($validUntil === '') {
         $validUntil = date('Y-m-d', strtotime($docDate . ' +' . doc_validity_days(doc_settings($conn)) . ' days'));
@@ -51,16 +59,16 @@ if ($type === DOC_TYPE_QUOTE) {
     $validUntil = '';
 }
 if ($customer === '') {
-    fail_redirect('Nazwa klienta jest wymagana.', $back);
+    $fail('Nazwa klienta jest wymagana.');
 }
 if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    fail_redirect('Nieprawidłowy adres e-mail.', $back);
+    $fail('Nieprawidłowy adres e-mail.');
 }
 $limits = ['customer' => [$customer, 255], 'telefon' => [$phone, 50], 'e-mail' => [$email, 255], 'NIP' => [$nip, 20],
     'VIN' => [$vin, 50], 'nr rejestracyjny' => [$plate, 50], 'marka/model' => [$makeModel, 255], 'przebieg' => [$odometer, 50], 'uwagi' => [$notes, 5000]];
 foreach ($limits as $label => [$val, $max]) {
     if (mb_strlen($val, 'UTF-8') > $max) {
-        fail_redirect("Pole „{$label}” jest za długie (maks. {$max} znaków).", $back);
+        $fail("Pole „{$label}” jest za długie (maks. {$max} znaków).");
     }
 }
 
@@ -81,22 +89,22 @@ foreach ($descs as $i => $d) {
         continue; // pusty wiersz
     }
     if ($desc === '') {
-        fail_redirect('Pozycja z ceną musi mieć opis.', $back);
+        $fail('Pozycja z ceną musi mieć opis.');
     }
     if (mb_strlen($desc, 'UTF-8') > 255) {
-        fail_redirect('Opis pozycji jest za długi (maks. 255 znaków).', $back);
+        $fail('Opis pozycji jest za długi (maks. 255 znaków).');
     }
     $qty = $qtyRaw === '' ? 1.0 : doc_parse_number($qtyRaw);
     $price = $priceRaw === '' ? 0.0 : doc_parse_number($priceRaw);
     if ($qty === null || $qty <= 0 || $qty > 99999999) {
-        fail_redirect('Nieprawidłowa ilość w pozycji „' . $desc . '”.', $back);
+        $fail('Nieprawidłowa ilość w pozycji „' . $desc . '”.');
     }
     if ($price === null || $price < 0 || $price > 9999999999) {
-        fail_redirect('Nieprawidłowa cena w pozycji „' . $desc . '”.', $back);
+        $fail('Nieprawidłowa cena w pozycji „' . $desc . '”.');
     }
     $vat = doc_parse_number($vats[$i] ?? DOC_DEFAULT_VAT);
     if ($vat === null || !in_array((int)$vat, DOC_VAT_RATES, true)) {
-        fail_redirect('Nieprawidłowa stawka VAT w pozycji „' . $desc . '”.', $back);
+        $fail('Nieprawidłowa stawka VAT w pozycji „' . $desc . '”.');
     }
     $kind = (($kinds[$i] ?? '') === 'part') ? 'part' : 'labor';
     [$lineNet, $lineGross] = doc_line_amounts(round($qty, 2), round($price, 2), (float)$vat);
@@ -105,12 +113,12 @@ foreach ($descs as $i => $d) {
     $total += $lineGross;
 }
 if (!$items) {
-    fail_redirect('Dodaj co najmniej jedną pozycję.', $back);
+    $fail('Dodaj co najmniej jedną pozycję.');
 }
 $totalNet = round($totalNet, 2);
 $total = round($total, 2);
 if ($total > 9999999999) {
-    fail_redirect('Suma dokumentu jest zbyt duża.', $back);
+    $fail('Suma dokumentu jest zbyt duża.');
 }
 
 $vinNorm = doc_normalize($vin);
@@ -171,7 +179,7 @@ try {
 } catch (Throwable $e) {
     $conn->rollback();
     error_log('save_document: ' . $e->getMessage());
-    fail_redirect('Nie udało się zapisać dokumentu.', $back);
+    $fail('Nie udało się zapisać dokumentu.');
 }
 
 $num = $conn->query('SELECT `number` FROM documents WHERE document_id = ' . (int)$id)->fetch_assoc()['number'] ?? $id;

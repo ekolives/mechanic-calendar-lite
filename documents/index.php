@@ -70,7 +70,6 @@ $qs = static fn(array $extra): string => http_build_query(array_merge(['q' => $q
         <div class="docs-toolbar-actions">
             <button type="submit" class="settings-btn">Filtruj</button>
             <a href="edit.php?type=<?php echo DOC_TYPE_QUOTE; ?>" class="settings-btn settings-btn-primary">+ Nowa wycena</a>
-            <a href="edit.php?type=<?php echo DOC_TYPE_WORK_DONE; ?>" class="settings-btn settings-btn-primary">+ Nowe wykonane prace</a>
         </div>
     </form>
 

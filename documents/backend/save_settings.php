@@ -1,6 +1,10 @@
 <?php
 require_once __DIR__ . '/../_bootstrap.php';
+/** @var mysqli $conn */
+/** @var string $userName */
 require_post();
+
+
 
 $back = '../settings.php';
 $text = ['company_name' => 255, 'company_address' => 255, 'company_nip' => 30, 'company_phone' => 50, 'company_email' => 255, 'company_footer' => 2000];
@@ -11,6 +15,12 @@ foreach ($text as $key => $max) {
     }
     if ($key === 'company_email' && $val !== '' && !filter_var($val, FILTER_VALIDATE_EMAIL)) {
         fail_redirect('Nieprawidłowy adres e-mail firmy.', $back);
+    }
+    if ($key === 'company_nip' && $val !== '') {
+        $val = doc_clean_nip($val);
+        if (strlen($val) !== 10) {
+            fail_redirect('NIP firmy musi składać się z dokładnie 10 cyfr.', $back);
+        }
     }
     $text[$key] = $val;
 }

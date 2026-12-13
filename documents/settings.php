@@ -23,7 +23,7 @@ include __DIR__ . '/_header.php';
             </div>
             <div class="settings-field">
                 <label for="company_nip">NIP</label>
-                <input id="company_nip" type="text" name="company_nip" value="<?php echo $h($s['company_nip'] ?? ''); ?>" maxlength="30">
+                <input id="company_nip" type="text" name="company_nip" value="<?php echo $h($s['company_nip'] ?? ''); ?>" maxlength="13" inputmode="numeric" title="NIP: dokładnie 10 cyfr" autocomplete="off">
             </div>
             <div class="settings-field">
                 <label for="company_phone">Telefon</label>
