@@ -58,14 +58,21 @@ function licence_installation_id(mysqli $conn): string
 /**
  * Sprawdza klucz licencji względem identyfikatora instalacji.
  * Zwraca ['state' => ..., 'exp' => ?string, 'plan' => ?string, 'days_left' => ?int].
- * Stany: valid, expired, mismatch (inna instalacja), invalid (zły format/podpis), unavailable (brak sodium lub kluczy publicznych).
+ * Stany: valid, expired, mismatch (inna instalacja), invalid (zły format/podpis), unavailable (z polem 'reason': no_sodium | no_keys).
  */
 function licence_verify(string $licenceKey, string $installationId, ?DateTimeImmutable $today = null): array
 {
     $out = ['state' => 'invalid', 'exp' => null, 'plan' => null, 'days_left' => null];
 
-    if (!function_exists('sodium_crypto_sign_verify_detached') || !LICENCE_PUBLIC_KEYS) {
+    // 'unavailable' ma dwie różne przyczyny, które trzeba odróżnić w komunikacie: brak sodium na serwerze albo brak kluczy w aplikacji
+    if (!function_exists('sodium_crypto_sign_verify_detached')) {
         $out['state'] = 'unavailable';
+        $out['reason'] = 'no_sodium';
+        return $out;
+    }
+    if (!LICENCE_PUBLIC_KEYS) {
+        $out['state'] = 'unavailable';
+        $out['reason'] = 'no_keys';
         return $out;
     }
 
@@ -120,6 +127,16 @@ function licence_verify(string $licenceKey, string $installationId, ?DateTimeImm
     $out['days_left'] = (int)$today->diff($exp)->format('%r%a');
     $out['state'] = $out['days_left'] >= 0 ? 'valid' : 'expired';
     return $out;
+}
+
+/** Czytelny opis, dlaczego sprawdzanie licencji jest niedostępne (dla stanu 'unavailable'). */
+function licence_unavailable_message(?string $reason): string
+{
+    if ($reason === 'no_sodium') {
+        return 'Na serwerze brakuje rozszerzenia PHP „sodium” (PHP ' . PHP_VERSION . '). Włącz je w ustawieniach PHP hostingu lub poproś o to administratora serwera. '
+            . 'Bez niego nie da się sprawdzić licencji ani podpisu aktualizacji.';
+    }
+    return 'W tej wersji aplikacji nie wpisano klucza publicznego licencji (LICENCE_PUBLIC_KEYS w sys-backend/licence.php).';
 }
 
 /** Status licencji zapisanej w bazie: jak licence_verify() plus stan 'none', gdy klucza nie wpisano. */

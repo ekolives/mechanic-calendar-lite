@@ -39,7 +39,7 @@ if ($key === '') {
 $check = licence_verify($key, licence_installation_id($conn));
 switch ($check['state']) {
     case 'unavailable':
-        $fail('Sprawdzanie licencji jest niedostępne w tej instalacji.');
+        $fail(licence_unavailable_message($check['reason'] ?? null));
     case 'invalid':
         $fail('Nieprawidłowy klucz licencji.');
     case 'mismatch':

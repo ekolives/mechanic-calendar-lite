@@ -70,7 +70,7 @@ $licenceErr = flash_pop('licence_error');
                             echo '<b>Zapisany klucz jest nieprawidłowy.</b>';
                             break;
                         case 'unavailable':
-                            echo 'Sprawdzanie licencji jest niedostępne w tej instalacji (brak rozszerzenia sodium lub kluczy publicznych).';
+                            echo '<b>Nie można sprawdzić licencji.</b> ' . esc(licence_unavailable_message($status['reason'] ?? null));
                             break;
                         default:
                             echo 'Brak licencji. Aplikacja jest darmowa i można ją aktualizować ręcznie. '

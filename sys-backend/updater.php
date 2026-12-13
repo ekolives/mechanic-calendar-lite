@@ -264,8 +264,11 @@ function update_is_newer(string $version, string $installed): bool
 function update_verify_signature(array $m): void
 {
     $pub = LICENCE_PUBLIC_KEYS[$m['kid'] ?? 0] ?? null;
-    if ($pub === null || !function_exists('sodium_crypto_sign_verify_detached')) {
-        throw new RuntimeException('Nie można zweryfikować podpisu wydania (brak klucza publicznego lub rozszerzenia sodium).');
+    if (!function_exists('sodium_crypto_sign_verify_detached')) {
+        throw new RuntimeException('Na serwerze brakuje rozszerzenia PHP „sodium” - nie można zweryfikować podpisu wydania.');
+    }
+    if ($pub === null) {
+        throw new RuntimeException('Wydanie jest podpisane kluczem (kid ' . (int)($m['kid'] ?? 0) . '), którego ta wersja aplikacji nie zna.');
     }
     try {
         $sig = sodium_base642bin((string)$m['signature'], SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING);
