@@ -59,6 +59,9 @@ if (empty($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
     session_expired_response();
 }
 
+// Tryb serwisowy (aktualizacja w toku): blokuje wszystkich poza administratorem
+maintenance_guard();
+
 // Ochrona CSRF dla każdego żądania POST w zalogowanej części aplikacji
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();

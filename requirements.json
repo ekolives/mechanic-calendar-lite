@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "php": {
+    "min": "8.2",
+    "extensions": ["mysqli", "mysqlnd", "mbstring", "openssl", "json", "zip", "sodium", "tokenizer"]
+  },
+  "database": {
+    "mariadb": "10.6",
+    "mysql": "8.0"
+  },
+  "network": {
+    "transport": "curl lub allow_url_fopen"
+  },
+  "filesystem": {
+    "writable": ["./", "sys-backend/"],
+    "min_free_disk_mb": 300
+  },
+  "php_ini": {
+    "memory_limit_mb": 128,
+    "max_execution_time_s": 60
+  },
+  "upgrade_from": {
+    "min_version": "1.1.0"
+  }
+}

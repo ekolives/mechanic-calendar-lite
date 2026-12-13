@@ -10,3 +10,4 @@ ideas
 # Narzędzia właściciela (klucze podpisu licencji) - nigdy do repozytorium
 tools/
 backups/
+sys-backend/maintenance.lock

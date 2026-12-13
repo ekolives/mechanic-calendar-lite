@@ -52,6 +52,44 @@ function csrf_verify(): void
     }
 }
 
+/** Plik-flaga trybu serwisowego (tworzony na czas aktualizacji). Wygasa sam po MAINTENANCE_MAX_AGE sekundach. */
+const MAINTENANCE_FILE = __DIR__ . '/maintenance.lock';
+const MAINTENANCE_MAX_AGE = 1800;
+
+function maintenance_active(): bool
+{
+    clearstatcache(true, MAINTENANCE_FILE);
+    $t = @filemtime(MAINTENANCE_FILE);
+    return $t !== false && (time() - $t) < MAINTENANCE_MAX_AGE;
+}
+
+/** Włącza / wyłącza tryb serwisowy. Włączenie odświeża znacznik czasu (wygasa po MAINTENANCE_MAX_AGE bez odświeżenia). */
+function maintenance_set(bool $on): bool
+{
+    if ($on) {
+        return @touch(MAINTENANCE_FILE) && maintenance_active();
+    }
+    clearstatcache(true, MAINTENANCE_FILE);
+    return !file_exists(MAINTENANCE_FILE) || @unlink(MAINTENANCE_FILE);
+}
+
+/**
+ * Tryb serwisowy: w trakcie aktualizacji wszyscy poza administratorem dostają stronę "trwa aktualizacja",
+ * dzięki czemu nikt nie zapisuje rezerwacji w chwili zmiany plików i bazy. Sprawdzanie sesji (SESSION_JSON) nie jest blokowane.
+ */
+function maintenance_guard(): void
+{
+    if (defined('SESSION_JSON') || !maintenance_active() || (int)($_SESSION['user_permissions'] ?? 0) === 1) {
+        return;
+    }
+    http_response_code(503);
+    header('Retry-After: 120');
+    echo '<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<title>Trwa aktualizacja</title></head><body style="font-family:sans-serif;text-align:center;margin-top:20vh">'
+        . '<h2>Trwa aktualizacja aplikacji</h2><p>Spróbuj ponownie za kilka minut.</p></body></html>';
+    exit;
+}
+
 /** Wymaga roli administratora (user_permissions == 1), inaczej kończy żądanie z 403. */
 function require_admin(): void
 {

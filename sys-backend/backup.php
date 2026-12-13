@@ -20,6 +20,8 @@ const BACKUP_KEEP = 3;                                 // ile ostatnich kopii zo
 const BACKUP_ID_PATTERN = '/^\d{8}-\d{6}-[0-9a-f]{8}$/';
 const BACKUP_EXCLUDE_DIRS = ['.git'];                  // pomijane w każdym miejscu drzewa
 const BACKUP_EXCLUDE_ROOT_DIRS = ['tools'];            // pomijane tylko w katalogu głównym (klucze podpisu licencji!)
+const BACKUP_EXCLUDE_FILES = ['sys-backend/maintenance.lock'];  // pomijane w kopii (flaga trybu serwisowego)
+const BACKUP_DUMP_END = '-- END OF DUMP';
 const BACKUP_ZIP_BATCH = 250;                          // co ile plików zamykamy ZIP (limit otwartych plików)
 
 function backup_app_root(): string
@@ -109,6 +111,9 @@ function backup_collect_files(string $appRoot, string $skipDir): array
             continue;
         }
         $abs = str_replace('\\', '/', $file->getPathname());
+        if (in_array(substr($abs, strlen($appRoot) + 1), BACKUP_EXCLUDE_FILES, true)) {
+            continue;
+        }
         if (!is_readable($abs)) {
             $skipped++;
             continue;
@@ -133,6 +138,8 @@ function backup_dump_database(mysqli $conn, string $file): array
     };
     $q = static fn(string $name): string => '`' . str_replace('`', '``', $name) . '`';
 
+    // zrzut zawsze w UTF-8, niezależnie od domyślnego kodowania połączenia (tabele mogą mieć np. latin2)
+    $conn->set_charset('utf8mb4');
     $oldTz = (string)backup_query($conn, 'SELECT @@session.time_zone')->fetch_row()[0];
     $tables = 0;
     $rows = 0;
@@ -186,6 +193,7 @@ function backup_dump_database(mysqli $conn, string $file): array
             $write("\n");
         }
         $write("SET FOREIGN_KEY_CHECKS = 1;\n");
+        $write(BACKUP_DUMP_END . "\n");  // znacznik kompletności - bez niego przywracanie odrzuci zrzut
     } finally {
         fclose($fh);
         $conn->query("SET time_zone = '" . $conn->real_escape_string($oldTz) . "'");
@@ -312,6 +320,19 @@ function backup_list(): array
     return $out;
 }
 
+/** Sprawdza integralność archiwum migawki (suma SHA-256 z manifestu). Zgłasza wyjątek przy niezgodności. */
+function backup_verify(string $id): void
+{
+    $zip = backup_zip_path($id);
+    $m = json_decode((string)@file_get_contents(dirname((string)$zip) . '/manifest.json'), true);
+    if ($zip === null || !is_array($m) || empty($m['zip_sha256'])) {
+        throw new RuntimeException('Nie znaleziono kopii lub jej manifestu: ' . $id);
+    }
+    if (!hash_equals((string)$m['zip_sha256'], (string)hash_file('sha256', $zip))) {
+        throw new RuntimeException('Kopia ' . $id . ' jest uszkodzona (niezgodna suma kontrolna).');
+    }
+}
+
 /** Ścieżka do archiwum migawki albo null (id spoza wzorca, brak kopii). Chroni przed ../ w identyfikatorze. */
 function backup_zip_path(string $id): ?string
 {
@@ -347,4 +368,163 @@ function backup_prune(int $keep): void
             backup_rrmdir($root . '/' . $name);
         }
     }
+}
+
+/** Czy ścieżka względna (z archiwum) jest bezpieczna: bez "..", bez ścieżek bezwzględnych, bez "\\" i bajtu zerowego. */
+function backup_safe_rel(string $rel): bool
+{
+    return $rel !== ''
+        && $rel[0] !== '/'
+        && strpos($rel, "\0") === false
+        && strpos($rel, '\\') === false
+        && !preg_match('#(^|/)\.\.(/|$)#', $rel)
+        && !preg_match('#^[A-Za-z]:#', $rel);
+}
+
+/**
+ * Przywraca pliki aplikacji z migawki. $skip(rel) zwraca true dla ścieżek, których nie wolno ruszać.
+ * $deleteIfAbsent - lista ścieżek (np. plików dodanych przez aktualizację), które kasujemy, jeśli nie ma ich w migawce.
+ * Zwraca [liczba przywróconych, liczba skasowanych].
+ */
+function backup_restore_files(string $id, callable $skip, array $deleteIfAbsent = []): array
+{
+    backup_verify($id);
+    $zipPath = backup_zip_path($id);
+    if ($zipPath === null) {
+        throw new RuntimeException('Nie znaleziono kopii ' . $id . '.');
+    }
+    $root = backup_app_root();
+    $zip = new ZipArchive();
+    if ($zip->open($zipPath, ZipArchive::RDONLY) !== true) {
+        throw new RuntimeException('Nie można otworzyć archiwum kopii.');
+    }
+    $inBackup = [];
+    $restored = 0;
+    try {
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string)$zip->getNameIndex($i);
+            if (strncmp($name, 'files/', 6) !== 0 || substr($name, -1) === '/') {
+                continue;
+            }
+            $rel = substr($name, 6);
+            if (!backup_safe_rel($rel)) {
+                continue;
+            }
+            $inBackup[$rel] = true;
+            if ($skip($rel)) {
+                continue;
+            }
+            $dst = $root . '/' . $rel;
+            if (!is_dir(dirname($dst)) && !@mkdir(dirname($dst), 0755, true)) {
+                throw new RuntimeException('Nie można utworzyć katalogu dla ' . $rel);
+            }
+            $in = $zip->getStream($name);
+            $tmp = $dst . '.mclrestore';
+            $out = $in ? @fopen($tmp, 'wb') : false;
+            if (!$in || !$out) {
+                throw new RuntimeException('Nie można przywrócić pliku ' . $rel);
+            }
+            stream_copy_to_stream($in, $out);
+            fclose($in);
+            fclose($out);
+            if (!@rename($tmp, $dst)) {
+                @unlink($tmp);
+                throw new RuntimeException('Nie można zapisać pliku ' . $rel);
+            }
+            $restored++;
+        }
+    } finally {
+        $zip->close();
+    }
+    $deleted = 0;
+    foreach ($deleteIfAbsent as $rel) {
+        if (backup_safe_rel($rel) && !$skip($rel) && !isset($inBackup[$rel]) && is_file($root . '/' . $rel) && @unlink($root . '/' . $rel)) {
+            $deleted++;
+        }
+    }
+    return [$restored, $deleted];
+}
+
+/**
+ * Przywraca bazę z migawki: wykonuje database.sql strumieniowo (bez wczytywania całości do pamięci),
+ * po czym usuwa tabele, których nie było w migawce. Zwraca [liczba instrukcji, liczba tabel].
+ *
+ * Format zrzutu pozwala dzielić plik po liniach: znaki nowej linii w wartościach są escapowane (\n),
+ * więc instrukcja kończy się dokładnie w linii zakończonej średnikiem.
+ */
+function backup_restore_database(mysqli $conn, string $id): array
+{
+    backup_verify($id);  // przed pierwszą zmianą w bazie: uszkodzone archiwum nie może zniszczyć działających danych
+    $zipPath = backup_zip_path($id);
+    if ($zipPath === null) {
+        throw new RuntimeException('Nie znaleziono kopii ' . $id . '.');
+    }
+    @set_time_limit(0);
+    $zip = new ZipArchive();
+    if ($zip->open($zipPath, ZipArchive::RDONLY) !== true) {
+        throw new RuntimeException('Nie można otworzyć archiwum kopii.');
+    }
+    $in = $zip->getStream('database.sql');
+    if (!$in) {
+        $zip->close();
+        throw new RuntimeException('Kopia nie zawiera zrzutu bazy.');
+    }
+
+    $conn->set_charset('utf8mb4');
+    $oldTz = (string)backup_query($conn, 'SELECT @@session.time_zone')->fetch_row()[0];
+    $oldMode = (string)backup_query($conn, 'SELECT @@session.sql_mode')->fetch_row()[0];
+    $statements = 0;
+    $dumped = [];
+    try {
+        $buf = '';
+        $complete = false;
+        while (($line = fgets($in)) !== false) {
+            if ($buf === '' && trim($line) === BACKUP_DUMP_END) {
+                $complete = true;
+                continue;
+            }
+            if ($buf === '' && (trim($line) === '' || strncmp($line, '--', 2) === 0)) {
+                continue;
+            }
+            $buf .= $line;
+            if (substr(rtrim($line, "\r\n"), -1) !== ';') {
+                continue;
+            }
+            if (preg_match('/^DROP TABLE IF EXISTS `((?:[^`]|``)+)`;/', $buf, $m)) {
+                $dumped[str_replace('``', '`', $m[1])] = true;
+            }
+            if ($conn->query($buf) === false) {
+                throw new RuntimeException('Błąd przy odtwarzaniu bazy: ' . $conn->error);
+            }
+            $statements++;
+            $buf = '';
+        }
+        if (trim($buf) !== '' || !$complete) {
+            throw new RuntimeException('Zrzut bazy jest uciety lub uszkodzony (brak znacznika końca).');
+        }
+        if (!$dumped) {
+            throw new RuntimeException('Zrzut bazy nie zawiera żadnych tabel.');
+        }
+
+        // tabele utworzone po zrobieniu migawki (np. przez nowe migracje) nie należą do przywracanego stanu
+        $conn->query('SET FOREIGN_KEY_CHECKS = 0');
+        $res = backup_query($conn, "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'");
+        $extra = [];
+        while ($r = $res->fetch_row()) {
+            if (!isset($dumped[$r[0]])) {
+                $extra[] = $r[0];
+            }
+        }
+        $res->free();
+        foreach ($extra as $table) {
+            $conn->query('DROP TABLE IF EXISTS `' . str_replace('`', '``', $table) . '`');
+        }
+    } finally {
+        fclose($in);
+        $zip->close();
+        $conn->query('SET FOREIGN_KEY_CHECKS = 1');
+        $conn->query("SET time_zone = '" . $conn->real_escape_string($oldTz) . "'");
+        $conn->query("SET sql_mode = '" . $conn->real_escape_string($oldMode) . "'");
+    }
+    return [$statements, count($dumped)];
 }
