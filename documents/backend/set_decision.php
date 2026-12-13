@@ -11,7 +11,7 @@ if (!in_array($new, DOC_DECISIONS, true)) {
 }
 
 $conn->begin_transaction();
-$stmt = $conn->prepare('SELECT `number`, decision, doc_type FROM documents WHERE document_id = ? FOR UPDATE');
+$stmt = $conn->prepare('SELECT `number`, decision, doc_type, status FROM documents WHERE document_id = ? FOR UPDATE');
 $stmt->bind_param('i', $id);
 $stmt->execute();
 $row = $stmt->get_result()->fetch_assoc();
@@ -19,6 +19,10 @@ $stmt->close();
 if (!$row || (int)$row['doc_type'] !== DOC_TYPE_QUOTE) {
     $conn->rollback();
     fail_redirect('Decyzję można ustawić tylko dla wyceny.', '../index.php');
+}
+if ($row['status'] !== DOC_STATUS_DRAFT) {
+    $conn->rollback();
+    fail_redirect('Dokument jest zablokowany - decyzję można zmienić dopiero po odblokowaniu przez administratora.', $back);
 }
 $old = (string)$row['decision'];
 if ($old !== $new) {

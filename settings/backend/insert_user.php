@@ -59,6 +59,13 @@ if (isset($_POST['user_login'], $_POST['user_password'], $_POST['permissions'], 
     $stmt->bind_param("ssiisii", $user_login, $passwordHash, $user_permissions, $status, $user_email, $userId, $userId);
     $stmt->execute();
     $stmt->close();
+    $newUserId = (int)$conn->insert_id;
+    require_once __DIR__ . '/../../sys-backend/documents_lib.php';
+    require_once __DIR__ . '/../../sys-backend/audit.php';
+    if (!empty($_POST['docs_access'])) {
+        doc_set_user_access($conn, $newUserId, true);
+        audit_log($conn, (string)$userName, 'uzytkownik_dostep_dokumenty', $user_login . ': 0 -> 1');
+    }
     $conn->close();
 
     header('Location: ../index.php');

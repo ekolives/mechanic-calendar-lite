@@ -26,7 +26,7 @@ if (!$slot || !user_can_access_mechanic($conn, $userId, $slot['mechanic_id'])) {
 $h = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 
 require_once __DIR__ . '/../sys-backend/documents_lib.php';
-$isAdminUser = (int)($_SESSION['user_permissions'] ?? 0) === 1;
+$isAdminUser = doc_user_can_access($conn, (int)($userId ?? 0), (int)($_SESSION['user_permissions'] ?? 0)); // dostęp do dokumentów: administrator lub pracownik z uprawnieniem
 $vehicleDocs = [];
 require_once __DIR__ . '/../sys-backend/migrator.php';
 // bez aktualnych migracji tabel dokumentów może nie być - pomijamy listę zamiast kończyć błędem SQL

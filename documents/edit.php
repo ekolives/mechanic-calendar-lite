@@ -158,7 +158,7 @@ include __DIR__ . '/_header.php';
     <section class="settings-card">
         <div class="settings-card-head">
             <h2><?php echo $h(doc_type_label((int)$doc['doc_type'])); ?><?php echo $id > 0 ? ' ' . $h($doc['number']) : ' (nowa)'; ?><?php if ($id > 0): ?> <span class="docs-badge <?php echo $locked ? 'docs-badge-done' : 'docs-badge-draft'; ?>"><?php echo $h(doc_status_label((string)$doc['status'])); ?></span><?php endif; ?></h2>
-            <?php if ($locked): ?><p>Dokument jest zatwierdzony i zablokowany. Aby go edytować, zmień status na „Szkic”.</p><?php endif; ?>
+            <?php if ($locked): ?><p>Dokument jest zablokowany – nikt nie może go edytować ani usuwać.<?php echo $isAdmin ? ' Administrator może odblokować edycję przyciskiem poniżej.' : ' Odblokować go może tylko administrator.'; ?></p><?php endif; ?>
             <?php if ($existingCopies): ?><p class="settings-hint" style="color:#991b1b"><strong>Uwaga:</strong> z tej wyceny powstały już wykonane prace:
                 <?php foreach ($existingCopies as $c): ?><a href="edit.php?id=<?php echo (int)$c['document_id']; ?>"><?php echo $h($c['number']); ?></a> <?php endforeach; ?>
                 Zapisanie utworzy kolejny dokument.</p><?php endif; ?>
@@ -327,7 +327,7 @@ include __DIR__ . '/_header.php';
 
 <?php if ($id > 0): ?>
 <div class="docs-bottom">
-    <?php if ($isQuote): ?>
+    <?php if ($isQuote && !$locked): ?>
         <form method="post" action="backend/set_decision.php" class="docs-decision-box">
             <?php echo csrf_field(); ?>
             <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
@@ -351,6 +351,7 @@ include __DIR__ . '/_header.php';
     </form>
 
     <div class="docs-bottom-row">
+        <?php if ($isAdmin): ?>
         <form method="post" action="backend/set_status.php" onsubmit="return confirm('Zmienić status dokumentu?');">
             <?php echo csrf_field(); ?>
             <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
@@ -362,6 +363,7 @@ include __DIR__ . '/_header.php';
                 <button type="submit" class="settings-btn">Zablokuj edycję</button>
             <?php endif; ?>
         </form>
+        <?php else: ?><span></span><?php endif; ?>
         <?php if (!$locked): ?>
             <form method="post" action="backend/delete_document.php" onsubmit="return confirm('Usunąć ten dokument? Tej operacji nie można cofnąć.');">
                 <?php echo csrf_field(); ?>

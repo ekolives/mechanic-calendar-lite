@@ -294,7 +294,7 @@ $stmt->close();
                         aria-label="<?php echo htmlspecialchars($lang_settings, ENT_QUOTES, 'UTF-8'); ?>">
                         <img src="../sys-backend/settings.svg" alt="">
                     </a>
-                    <?php if ((int)$user_system_permissions === 1): ?>
+                    <?php require_once __DIR__ . '/../sys-backend/documents_lib.php'; if (doc_user_can_access($conn, (int)$userId, (int)$user_system_permissions)): ?>
                         <a href="../documents/index.php"
                             class="toolbar-icon-link"
                             title="Wyceny i wykonane prace"

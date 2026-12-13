@@ -385,7 +385,8 @@ CREATE TABLE `users` (
   `user_status` int(11) NOT NULL,
   `user_password` char(64) NOT NULL,
   `user_permissions` int(11) NOT NULL,
-  `user_email` varchar(255) DEFAULT NULL
+  `user_email` varchar(255) DEFAULT NULL,
+  `docs_access` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'dostęp do wycen i wykonanych prac (administrator ma zawsze)'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 
 --

@@ -93,6 +93,47 @@ function doc_privacy_default(): string
         . "8. Dobrowolność\nPodanie danych jest dobrowolne, ale niezbędne do przyjęcia i realizacji zlecenia.";
 }
 
+/**
+ * Czy użytkownik ma dostęp do wycen i wykonanych prac: administrator zawsze, pozostali tylko z zaznaczonym
+ * "docs_access" w profilu (settings/edit_user.php). Przed migracją 0011 (brak kolumny) tylko administrator.
+ */
+function doc_user_can_access(mysqli $conn, int $userId, int $permissions): bool
+{
+    if ($permissions === 1) {
+        return true;
+    }
+    require_once __DIR__ . '/migrator.php';
+    if ($userId <= 0 || !mig_column_exists($conn, 'users', 'docs_access')) {
+        return false;
+    }
+    $stmt = $conn->prepare('SELECT docs_access FROM users WHERE user_id = ? AND user_status = 1');
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row && (int)$row['docs_access'] === 1;
+}
+
+/** Zapis flagi dostępu do dokumentów w profilu użytkownika (nic nie robi przed migracją 0011). Zwraca poprzednią wartość lub null. */
+function doc_set_user_access(mysqli $conn, int $userId, bool $allowed): ?int
+{
+    require_once __DIR__ . '/migrator.php';
+    if (!mig_column_exists($conn, 'users', 'docs_access')) {
+        return null;
+    }
+    $stmt = $conn->prepare('SELECT docs_access FROM users WHERE user_id = ?');
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $old = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    $new = $allowed ? 1 : 0;
+    $stmt = $conn->prepare('UPDATE users SET docs_access = ? WHERE user_id = ?');
+    $stmt->bind_param('ii', $new, $userId);
+    $stmt->execute();
+    $stmt->close();
+    return $old ? (int)$old['docs_access'] : null;
+}
+
 /** Etykieta statusu dokumentu. */
 function doc_status_label(string $status): string
 {

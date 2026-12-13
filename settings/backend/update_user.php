@@ -133,6 +133,15 @@ foreach ($mechanics as $mechanicId) {
     $stmt->execute();
 }
 $stmt->close();
+    // dostęp do wycen i wykonanych prac (zmiana trafia do audytu)
+    require_once __DIR__ . '/../../sys-backend/documents_lib.php';
+    require_once __DIR__ . '/../../sys-backend/audit.php';
+    $oldAccess = doc_set_user_access($conn, $id, !empty($_POST['docs_access']));
+    $newAccess = !empty($_POST['docs_access']) ? 1 : 0;
+    if ($oldAccess !== null && $oldAccess !== $newAccess) {
+        audit_log($conn, (string)$userName, 'uzytkownik_dostep_dokumenty', $user_login . ': ' . $oldAccess . ' -> ' . $newAccess);
+    }
+
     $conn->close();
 
     header('Location: ../index.php');

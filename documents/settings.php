@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/_bootstrap.php';
+require_admin(); // ustawienia dokumentów (dane firmy, polityka) tylko administrator
 
 $s = doc_settings($conn);
 $privacyUrl = doc_privacy_url();

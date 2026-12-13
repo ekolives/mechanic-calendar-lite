@@ -1,6 +1,7 @@
 <?php
 /** Zmiana statusu dokumentu (szkic <-> zatwierdzony). Tylko admin (require_admin w _bootstrap), zapis do audytu. */
 require_once __DIR__ . '/../_bootstrap.php';
+require_admin(); // blokować i odblokowywać dokumenty może tylko administrator
 require_post();
 
 $id = (int)($_POST['document_id'] ?? 0);
