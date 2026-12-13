@@ -15,14 +15,17 @@
     function round2(n) { return Math.round(n * 100) / 100; }
     function recalc() {
         var totalNet = 0, totalGross = 0;
+        var docDisc = Math.min(100, Math.max(0, num(document.getElementById('discount_pct').value)));
         body.querySelectorAll('.docs-row').forEach(function (row) {
             var qty = num(row.querySelector('[name="item_qty[]"]').value || 1);
-            var net = round2(qty * num(row.querySelector('[name="item_price[]"]').value));
+            var disc = Math.min(100, Math.max(0, num(row.querySelector('[name="item_disc[]"]').value)));
+            var net = round2(qty * num(row.querySelector('[name="item_price[]"]').value) * (1 - disc / 100));
             var vat = num(row.querySelector('[name="item_vat[]"]').value);
-            var gross = round2(net * (1 + vat / 100));
-            row.querySelector('.js-gross').textContent = fmt(gross);
-            totalNet += net;
-            totalGross += gross;
+            row.querySelector('.js-gross').textContent = fmt(round2(net * (1 + vat / 100)));
+            // sumy: rabat na cały dokument nakładany osobno na każdą pozycję (jak na serwerze)
+            var fNet = round2(net * (1 - docDisc / 100));
+            totalNet += fNet;
+            totalGross += round2(fNet * (1 + vat / 100));
         });
         totalNet = round2(totalNet);
         totalGross = round2(totalGross);
@@ -58,6 +61,7 @@
         }
         recalc();
     });
+    document.getElementById('discount_pct').addEventListener('input', recalc);
     body.addEventListener('input', recalc);
     body.addEventListener('change', recalc);
 

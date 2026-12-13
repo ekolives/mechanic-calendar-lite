@@ -9,14 +9,26 @@ const DOC_TYPE_WORK_DONE = 2;  // wykonane prace
 const DOC_STATUS_DRAFT = 'draft';  // szkic: można edytować i usuwać
 const DOC_STATUS_FINAL = 'final';  // zatwierdzony: zablokowany, zmiana statusu tylko przez admina
 const DOC_STATUSES = [DOC_STATUS_DRAFT, DOC_STATUS_FINAL];
+// decyzja klienta dotycząca wyceny (niezależna od statusu szkic/zatwierdzony)
+const DOC_DECISION_PENDING = 'pending';
+const DOC_DECISION_ACCEPTED = 'accepted';
+const DOC_DECISION_REJECTED = 'rejected';
+const DOC_DECISIONS = [DOC_DECISION_PENDING, DOC_DECISION_ACCEPTED, DOC_DECISION_REJECTED];
 const DOC_DEFAULT_VALIDITY_DAYS = 14;
 const DOC_DEFAULT_VAT = 23;
 const DOC_VAT_RATES = [23, 8, 5, 0];
 
 /** Kwoty pozycji: netto = ilość * cena netto, brutto = netto + VAT (zaokrąglone do groszy). */
-function doc_line_amounts(float $qty, float $unitNet, float $vatRate): array
+function doc_line_amounts(float $qty, float $unitNet, float $vatRate, float $discountPct = 0.0): array
 {
-    $net = round($qty * $unitNet, 2);
+    $net = round($qty * $unitNet * (1 - $discountPct / 100), 2);
+    return [$net, round($net * (1 + $vatRate / 100), 2)];
+}
+
+/** Rabat na cały dokument nałożony na pozycję (po jej własnym rabacie): [netto, brutto] liczone osobno dla każdej pozycji. */
+function doc_apply_doc_discount(float $lineNet, float $vatRate, float $docDiscountPct): array
+{
+    $net = round($lineNet * (1 - $docDiscountPct / 100), 2);
     return [$net, round($net * (1 + $vatRate / 100), 2)];
 }
 
@@ -43,6 +55,12 @@ function doc_normalize(string $value): string
 function doc_status_label(string $status): string
 {
     return $status === DOC_STATUS_FINAL ? 'Zatwierdzony' : 'Szkic';
+}
+
+/** Etykieta decyzji klienta. */
+function doc_decision_label(string $decision): string
+{
+    return ['accepted' => 'Zaakceptowana', 'rejected' => 'Odrzucona'][$decision] ?? 'Oczekuje';
 }
 
 /** Normalizacja telefonu do porównań: same cyfry, bez prefiksu kraju 48 / 0048 (+48 600 100 200 == 600100200). */

@@ -3,6 +3,7 @@ require_once __DIR__ . '/_bootstrap.php';
 
 $q = trim((string)($_GET['q'] ?? ''));
 $type = (int)($_GET['type'] ?? 0);
+$decision = (string)($_GET['decision'] ?? '');
 $page = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 50;
 
@@ -28,6 +29,17 @@ if ($type === DOC_TYPE_QUOTE || $type === DOC_TYPE_WORK_DONE) {
     $types .= 'i';
     $params[] = $type;
 }
+if ($decision === 'expired') {
+    $where[] = 'doc_type = ? AND decision = ? AND valid_until < CURDATE()';
+    $types .= 'is';
+    array_push($params, DOC_TYPE_QUOTE, DOC_DECISION_PENDING);
+} elseif (in_array($decision, DOC_DECISIONS, true)) {
+    $where[] = 'doc_type = ? AND decision = ?';
+    $types .= 'is';
+    array_push($params, DOC_TYPE_QUOTE, $decision);
+} else {
+    $decision = '';
+}
 $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
 $stmt = $conn->prepare("SELECT COUNT(*) AS c FROM documents $whereSql");
@@ -42,7 +54,7 @@ $pages = max(1, (int)ceil($total / $perPage));
 $page = min($page, $pages);
 $offset = ($page - 1) * $perPage;
 
-$stmt = $conn->prepare("SELECT document_id, doc_type, status, `number`, (SELECT s.`number` FROM documents s WHERE s.document_id = documents.source_document_id) AS source_number, doc_date, valid_until, customer_name, phone, make_model, total
+$stmt = $conn->prepare("SELECT document_id, doc_type, status, decision, `number`, (SELECT s.`number` FROM documents s WHERE s.document_id = documents.source_document_id) AS source_number, doc_date, valid_until, customer_name, phone, make_model, total
     FROM documents $whereSql ORDER BY doc_date DESC, document_id DESC LIMIT ? OFFSET ?");
 $types2 = $types . 'ii';
 $params2 = array_merge($params, [$perPage, $offset]);
@@ -54,7 +66,7 @@ $stmt->close();
 $pageTitle = 'Dokumenty';
 include __DIR__ . '/_header.php';
 $today = date('Y-m-d');
-$qs = static fn(array $extra): string => http_build_query(array_merge(['q' => $q, 'type' => $type ?: ''], $extra));
+$qs = static fn(array $extra): string => http_build_query(array_merge(['q' => $q, 'type' => $type ?: '', 'decision' => $decision], $extra));
 ?>
 <section class="settings-card">
     <div class="settings-card-head">
@@ -72,6 +84,16 @@ $qs = static fn(array $extra): string => http_build_query(array_merge(['q' => $q
                 <option value="0">Wszystkie</option>
                 <option value="<?php echo DOC_TYPE_QUOTE; ?>" <?php echo $type === DOC_TYPE_QUOTE ? 'selected' : ''; ?>>Wyceny</option>
                 <option value="<?php echo DOC_TYPE_WORK_DONE; ?>" <?php echo $type === DOC_TYPE_WORK_DONE ? 'selected' : ''; ?>>Wykonane prace</option>
+            </select>
+        </div>
+        <div class="settings-field docs-field-type">
+            <label for="decision">Decyzja</label>
+            <select id="decision" name="decision">
+                <option value="">Wszystkie</option>
+                <option value="pending" <?php echo $decision === 'pending' ? 'selected' : ''; ?>>Oczekujące</option>
+                <option value="accepted" <?php echo $decision === 'accepted' ? 'selected' : ''; ?>>Zaakceptowane</option>
+                <option value="rejected" <?php echo $decision === 'rejected' ? 'selected' : ''; ?>>Odrzucone</option>
+                <option value="expired" <?php echo $decision === 'expired' ? 'selected' : ''; ?>>Wygasłe</option>
             </select>
         </div>
         <div class="docs-toolbar-actions">
@@ -100,14 +122,16 @@ $qs = static fn(array $extra): string => http_build_query(array_merge(['q' => $q
                 <?php endif; ?>
                 <?php foreach ($rows as $r):
                     $isQuote = (int)$r['doc_type'] === DOC_TYPE_QUOTE;
-                    $expired = $isQuote && $r['valid_until'] && $r['valid_until'] < $today;
+                    $expired = $isQuote && $r['decision'] === DOC_DECISION_PENDING && $r['valid_until'] && $r['valid_until'] < $today;
                 ?>
                     <tr>
                         <td><a href="edit.php?id=<?php echo (int)$r['document_id']; ?>"><strong><?php echo $h($r['number']); ?></strong></a><?php if (!empty($r['source_number'])): ?><br><small>z <?php echo $h($r['source_number']); ?></small><?php endif; ?></td>
                         <td>
                             <span class="docs-badge <?php echo $isQuote ? '' : 'docs-badge-done'; ?>"><?php echo $h(doc_type_label((int)$r['doc_type'])); ?></span>
                             <span class="docs-badge <?php echo $r['status'] === DOC_STATUS_FINAL ? 'docs-badge-done' : 'docs-badge-draft'; ?>"><?php echo $h(doc_status_label((string)$r['status'])); ?></span>
-                            <?php if ($expired): ?><span class="docs-badge docs-badge-expired">po terminie</span><?php endif; ?>
+                            <?php if ($isQuote && $r['decision'] === DOC_DECISION_ACCEPTED): ?><span class="docs-badge docs-badge-done">zaakceptowana</span><?php endif; ?>
+                            <?php if ($isQuote && $r['decision'] === DOC_DECISION_REJECTED): ?><span class="docs-badge docs-badge-expired">odrzucona</span><?php endif; ?>
+                            <?php if ($expired): ?><span class="docs-badge docs-badge-expired">wygasła</span><?php endif; ?>
                         </td>
                         <td><?php echo $h($r['doc_date']); ?></td>
                         <td><?php echo $h($r['customer_name']); ?></td>

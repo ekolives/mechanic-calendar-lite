@@ -22,7 +22,7 @@ if ($id > 0) {
         http_response_code(404);
         die('Nie znaleziono dokumentu');
     }
-    $stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+    $stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -37,7 +37,7 @@ if ($id > 0) {
         'valid_until' => date('Y-m-d', strtotime('+' . doc_validity_days($settings) . ' days')),
         'customer_name' => '', 'phone' => '', 'email' => '', 'nip' => '',
         'vin' => '', 'plate' => '', 'make_model' => '', 'odometer' => '', 'notes' => '', 'total' => 0, 'total_net' => 0,
-        'source_document_id' => null, 'status' => DOC_STATUS_DRAFT,
+        'source_document_id' => null, 'discount_pct' => 0, 'status' => DOC_STATUS_DRAFT, 'decision' => DOC_DECISION_PENDING,
     ];
 
     // Wstępne dane z rezerwacji w kalendarzu (przycisk w modalu rezerwacji)
@@ -71,7 +71,7 @@ if ($id > 0) {
                 $doc[$f] = $src[$f];
             }
             $doc['source_document_id'] = (int)$src['document_id'];
-            $stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+            $stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
             $stmt->bind_param('i', $fromDoc);
             $stmt->execute();
             $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -85,7 +85,7 @@ $formData = is_string($formToken) ? ($_SESSION['document_form'][$formToken] ?? n
 if (is_array($formData)) {
     unset($_SESSION['document_form'][$formToken]);
     foreach (['doc_date', 'valid_until', 'customer_name', 'phone', 'email', 'nip', 'vin', 'plate',
-        'make_model', 'odometer', 'notes', 'source_document_id'] as $field) {
+        'make_model', 'odometer', 'notes', 'source_document_id', 'discount_pct'] as $field) {
         if (isset($formData[$field]) && is_string($formData[$field])) {
             $doc[$field] = $formData[$field];
         }
@@ -101,12 +101,13 @@ if (is_array($formData)) {
             'qty' => $formData['item_qty'][$i] ?? '',
             'unit_net' => $formData['item_price'][$i] ?? '',
             'vat_rate' => $formData['item_vat'][$i] ?? DOC_DEFAULT_VAT,
+            'discount_pct' => $formData['item_disc'][$i] ?? '',
         ];
     }
 }
 
 if (!$items) {
-    $items = [['kind' => 'part', 'description' => '', 'qty' => '1', 'unit_net' => '', 'vat_rate' => DOC_DEFAULT_VAT]];
+    $items = [['kind' => 'part', 'description' => '', 'qty' => '1', 'unit_net' => '', 'vat_rate' => DOC_DEFAULT_VAT, 'discount_pct' => '']];
 }
 
 $isQuote = (int)$doc['doc_type'] === DOC_TYPE_QUOTE;
@@ -225,6 +226,7 @@ include __DIR__ . '/_header.php';
                     <th>Opis</th>
                     <th class="col-qty">Ilość</th>
                     <th class="col-price">Cena netto</th>
+                    <th class="col-disc">Rabat %</th>
                     <th class="col-vat">VAT</th>
                     <th class="col-sum">Brutto</th>
                     <th class="col-del"></th>
@@ -242,6 +244,7 @@ include __DIR__ . '/_header.php';
                         <td class="docs-cell-desc"><input type="text" name="item_desc[]" value="<?php echo $h($it['description']); ?>" maxlength="255" autocomplete="off" placeholder="Wpisz min. 3 znaki, aby zobaczyć podpowiedzi"></td>
                         <td class="col-qty"><input type="text" inputmode="decimal" name="item_qty[]" value="<?php echo $h(is_array($formData) ? $it['qty'] : rtrim(rtrim(number_format((float)$it['qty'], 2, '.', ''), '0'), '.')); ?>"></td>
                         <td class="col-price"><input type="text" inputmode="decimal" name="item_price[]" value="<?php echo $h(is_array($formData) || $it['unit_net'] === '' ? $it['unit_net'] : number_format((float)$it['unit_net'], 2, '.', '')); ?>"></td>
+                        <td class="col-disc"><input type="text" inputmode="decimal" name="item_disc[]" value="<?php echo $h(((float)$it['discount_pct']) > 0 || is_array($formData) ? rtrim(rtrim(number_format((float)$it['discount_pct'], 2, '.', ''), '0'), '.') : ''); ?>" placeholder="0"></td>
                         <td class="col-vat">
                             <select name="item_vat[]">
                                 <?php foreach (DOC_VAT_RATES as $rate): ?>
@@ -257,6 +260,9 @@ include __DIR__ . '/_header.php';
         </table>
         <button type="button" class="settings-btn" id="addRow">+ Dodaj pozycję</button>
         <div class="docs-sums">
+            <div class="docs-disc-doc"><label for="discount_pct">Rabat na cały dokument (%):</label>
+                <input id="discount_pct" type="text" inputmode="decimal" name="discount_pct" value="<?php echo $h(((float)($doc['discount_pct'] ?? 0)) > 0 ? rtrim(rtrim(number_format((float)$doc['discount_pct'], 2, '.', ''), '0'), '.') : ''); ?>" placeholder="0">
+            </div>
             <div>Razem netto: <span id="totalNet">0,00</span></div>
             <div>VAT: <span id="totalVat">0,00</span></div>
             <div class="docs-total">Razem brutto: <span id="grandTotal">0,00</span></div>
@@ -306,25 +312,43 @@ include __DIR__ . '/_header.php';
 </form>
 
 <?php if ($id > 0): ?>
-    <form method="post" action="backend/set_status.php" class="docs-status-form" onsubmit="return confirm('Zmienić status dokumentu?');">
-        <?php echo csrf_field(); ?>
-        <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
-        <?php if ($locked): ?>
-            <input type="hidden" name="status" value="<?php echo DOC_STATUS_DRAFT; ?>">
-            <button type="submit" class="settings-btn">Zmień status na „Szkic” (odblokuj edycję)</button>
-        <?php else: ?>
-            <input type="hidden" name="status" value="<?php echo DOC_STATUS_FINAL; ?>">
-            <button type="submit" class="settings-btn">Zatwierdź dokument (zablokuj edycję)</button>
-        <?php endif; ?>
-    </form>
-<?php endif; ?>
+<div class="docs-bottom">
+    <?php if ($isQuote): ?>
+        <form method="post" action="backend/set_decision.php" class="docs-decision-box">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+            <label for="decision">Decyzja klienta:</label>
+            <select id="decision" name="decision">
+                <?php foreach (DOC_DECISIONS as $d): ?>
+                    <option value="<?php echo $d; ?>" <?php echo ($doc['decision'] ?? 'pending') === $d ? 'selected' : ''; ?>><?php echo $h(doc_decision_label($d)); ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?php if (($doc['decision'] ?? 'pending') === DOC_DECISION_PENDING && $doc['valid_until'] && $doc['valid_until'] < $today): ?><span class="docs-badge docs-badge-expired">wygasła (po terminie ważności)</span><?php endif; ?>
+            <button type="submit" class="settings-btn">Zapisz decyzję</button>
+        </form>
+    <?php endif; ?>
 
-<?php if ($id > 0 && !$locked): ?>
-    <form method="post" action="backend/delete_document.php" onsubmit="return confirm('Usunąć ten dokument? Tej operacji nie można cofnąć.');">
-        <?php echo csrf_field(); ?>
-        <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
-        <button type="submit" class="settings-btn settings-btn-danger">Usuń dokument</button>
-    </form>
+    <div class="docs-bottom-row">
+        <form method="post" action="backend/set_status.php" onsubmit="return confirm('Zmienić status dokumentu?');">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+            <?php if ($locked): ?>
+                <input type="hidden" name="status" value="<?php echo DOC_STATUS_DRAFT; ?>">
+                <button type="submit" class="settings-btn">Odblokuj edycję</button>
+            <?php else: ?>
+                <input type="hidden" name="status" value="<?php echo DOC_STATUS_FINAL; ?>">
+                <button type="submit" class="settings-btn">Zablokuj edycję</button>
+            <?php endif; ?>
+        </form>
+        <?php if (!$locked): ?>
+            <form method="post" action="backend/delete_document.php" onsubmit="return confirm('Usunąć ten dokument? Tej operacji nie można cofnąć.');">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+                <button type="submit" class="settings-btn settings-btn-danger">Skasuj</button>
+            </form>
+        <?php endif; ?>
+    </div>
+</div>
 <?php endif; ?>
 
 <script src="documents.js?v=<?php echo filemtime(__DIR__ . '/documents.js'); ?>"></script>

@@ -11,7 +11,7 @@ if (!$doc) {
     http_response_code(404);
     die('Nie znaleziono dokumentu');
 }
-$stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate, line_net, line_gross FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+$stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate, discount_pct, line_net, line_gross FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
 $stmt->bind_param('i', $id);
 $stmt->execute();
 $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -35,11 +35,13 @@ if (!empty($doc['source_document_id'])) {
     }
 }
 
+$docDisc = (float)$doc['discount_pct'];
 $rows = '';
 foreach ($items as $i => $it) {
     $rows .= '<tr><td>' . ($i + 1) . '</td><td>' . $e($it['description']) . '</td>'
         . '<td>' . ($it['kind'] === 'part' ? 'Towar' : 'Usługa') . '</td>'
         . '<td class="r">' . $e($fmtQty($it['qty'])) . '</td><td class="r">' . $e(doc_money($it['unit_net'])) . '</td>'
+        . '<td class="r">' . ((float)$it['discount_pct'] > 0 ? $e($fmtQty($it['discount_pct'])) . '%' : '&ndash;') . '</td>'
         . '<td class="r">' . $e($fmtQty($it['vat_rate'])) . '%</td><td class="r">' . $e(doc_money($it['line_gross'])) . '</td></tr>';
 }
 
@@ -54,6 +56,7 @@ $vals = [
     'doc_date' => $e($doc['doc_date']),
     'valid_line' => ($isQuote && $doc['valid_until']) ? ' &middot; Wycena ważna do: ' . $e($doc['valid_until']) : '',
     'source_line' => $sourceLine,
+    'discount_line' => $docDisc > 0 ? 'Rabat na cały dokument: ' . $e($fmtQty($docDisc)) . '%<br>' : '',
     'total_net' => $e(doc_money($doc['total_net'])),
     'total_vat' => $e(doc_money((float)$doc['total'] - (float)$doc['total_net'])),
     'total' => $e(doc_money($doc['total'])),

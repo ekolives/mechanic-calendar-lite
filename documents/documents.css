@@ -45,3 +45,14 @@
 }
 .docs-badge-draft { background: #fef3c7; color: #92400e; }
 .docs-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.docs-bottom { margin-top: 16px; }
+.docs-decision-box { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
+.docs-decision-box label { font-weight: 700; margin: 0; white-space: nowrap; }
+.docs-decision-box select { min-width: 0; width: auto; margin: 0; }
+.docs-decision-box .settings-btn { margin: 0; white-space: nowrap; }
+.docs-bottom-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.docs-bottom-row form { margin: 0; flex-direction: row; }
+.docs-items .col-disc { width: 70px; }
+.docs-disc-doc { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 6px; }
+.docs-disc-doc label { margin: 0; }
+.docs-disc-doc input { width: 80px; min-width: 0; margin: 0; text-align: right; }
