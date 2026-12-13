@@ -56,3 +56,5 @@
 .docs-disc-doc { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 6px; }
 .docs-disc-doc label { margin: 0; }
 .docs-disc-doc input { width: 80px; min-width: 0; margin: 0; text-align: right; }
+.docs-items .col-unit { width: 78px; }
+.docs-items .col-unit select { padding-left: 6px; padding-right: 2px; }

@@ -17,6 +17,13 @@ const DOC_DECISIONS = [DOC_DECISION_PENDING, DOC_DECISION_ACCEPTED, DOC_DECISION
 const DOC_DEFAULT_VALIDITY_DAYS = 14;
 const DOC_DEFAULT_VAT = 23;
 const DOC_VAT_RATES = [23, 8, 5, 0];
+const DOC_UNITS = ['szt.', 'godz.', 'kpl.', 'usł.', 'para'];
+
+/** Domyślna jednostka dla rodzaju pozycji: część - szt., robocizna - godz. */
+function doc_default_unit(string $kind): string
+{
+    return $kind === 'labor' ? 'godz.' : 'szt.';
+}
 
 /** Kwoty pozycji: netto = ilość * cena netto, brutto = netto + VAT (zaokrąglone do groszy). */
 function doc_line_amounts(float $qty, float $unitNet, float $vatRate, float $discountPct = 0.0): array
@@ -49,6 +56,41 @@ function doc_clean_nip(string $value): string
 function doc_normalize(string $value): string
 {
     return mb_strtoupper(preg_replace('/[\s\-\.]+/u', '', $value) ?? '', 'UTF-8');
+}
+
+/** Pełny adres publicznej strony z polityką prywatności (do linku na wydruku i w ustawieniach). Wywoływać ze stron w documents/. */
+function doc_privacy_url(): string
+{
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $host = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+    if (!preg_match('/^[A-Za-z0-9.\-:\[\]]+$/', $host)) {
+        $host = 'localhost';
+    }
+    // aplikacja może stać w podkatalogu: documents/xxx.php -> katalog nadrzędny dokumentów
+    $root = rtrim(str_replace('\\', '/', dirname(dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/documents/x.php')))), '/');
+    return ($https ? 'https://' : 'http://') . $host . $root . '/privacy.php';
+}
+
+/** Krótka klauzula informacyjna RODO drukowana na dokumencie (zawsze ta sama, z danymi firmy i linkiem do pełnej polityki). */
+function doc_rodo_short(array $s): string
+{
+    $name = trim((string)($s['company_name'] ?? ''));
+    return 'Administratorem danych osobowych jest ' . ($name !== '' ? $name : 'zakład wystawiający dokument')
+        . '. Dane przetwarzamy w celu realizacji zlecenia, rozliczeń i dochodzenia roszczeń (art. 6 ust. 1 lit. b, c, f RODO).'
+        . ' Pełna informacja o przetwarzaniu danych i prawach osoby, której dane dotyczą:';
+}
+
+/** Domyślna treść polityki prywatności (do dopracowania przez właściciela i księgową; nie jest poradą prawną). */
+function doc_privacy_default(): string
+{
+    return "1. Administrator danych\nAdministratorem Twoich danych osobowych jest firma wskazana w nagłówku strony (dane kontaktowe poniżej).\n\n"
+        . "2. Jakie dane i po co\nPrzetwarzamy dane podane przez Ciebie przy zleceniu lub zgłoszeniu naprawy: imię i nazwisko lub nazwę firmy, numer telefonu, adres e-mail, adres, NIP oraz dane pojazdu (VIN, numer rejestracyjny, marka i model, przebieg). Wykorzystujemy je do przygotowania wyceny, umówienia i wykonania naprawy, kontaktu z Tobą, wystawienia dokumentów oraz rozliczenia usługi.\n\n"
+        . "3. Podstawa prawna\nArt. 6 ust. 1 lit. b RODO (wykonanie umowy lub działania przed jej zawarciem na Twoje żądanie), lit. c (obowiązki prawne, np. księgowe i podatkowe) oraz lit. f (nasz prawnie uzasadniony interes: obrona przed roszczeniami i dochodzenie ich, obsługa gwarancji).\n\n"
+        . "4. Jak długo przechowujemy dane\nDane z dokumentów rozliczeniowych przechowujemy przez okres wymagany przepisami (zwykle 5 lat od końca roku podatkowego), a dane potrzebne do ewentualnych roszczeń i gwarancji – do czasu ich przedawnienia. Po tym okresie dane usuwamy.\n\n"
+        . "5. Komu przekazujemy dane\nDane mogą być powierzane podmiotom, które wspierają nas w działalności (np. biuro rachunkowe, dostawca systemu informatycznego i hostingu), wyłącznie w zakresie niezbędnym do ich zadań. Nie sprzedajemy danych i nie przekazujemy ich poza Europejski Obszar Gospodarczy.\n\n"
+        . "6. Twoje prawa\nMasz prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przenoszenia oraz sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie. Usunięcie danych może być ograniczone obowiązkiem przechowywania dokumentów rozliczeniowych. Aby skorzystać z praw, skontaktuj się z nami (dane poniżej).\n\n"
+        . "7. Skarga\nMasz prawo wnieść skargę do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa).\n\n"
+        . "8. Dobrowolność\nPodanie danych jest dobrowolne, ale niezbędne do przyjęcia i realizacji zlecenia.";
 }
 
 /** Etykieta statusu dokumentu. */

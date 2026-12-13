@@ -24,6 +24,11 @@ foreach ($text as $key => $max) {
     }
     $text[$key] = $val;
 }
+$privacy = trim((string)($_POST['privacy_text'] ?? ''));
+if (mb_strlen($privacy, 'UTF-8') > 20000) {
+    fail_redirect('Polityka prywatności jest za długa (maks. 20000 znaków).', $back);
+}
+$printRodo = !empty($_POST['print_rodo']) ? '1' : '0';
 $days = (int)($_POST['validity_days'] ?? DOC_DEFAULT_VALIDITY_DAYS);
 if ($days < 1 || $days > 365) {
     fail_redirect('Ważność wyceny musi mieścić się w zakresie 1–365 dni.', $back);
@@ -53,6 +58,8 @@ foreach ($text as $key => $val) {
     doc_setting_set($conn, $key, $val);
 }
 doc_setting_set($conn, 'validity_days', (string)$days);
+doc_setting_set($conn, 'privacy_text', $privacy);
+doc_setting_set($conn, 'print_rodo', $printRodo);
 if ($logo !== null) {
     doc_setting_set($conn, 'logo_data', $logo);
 } elseif ($removeLogo) {

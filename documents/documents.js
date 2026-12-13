@@ -41,6 +41,7 @@
         row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
         row.querySelector('[name="item_qty[]"]').value = '1';
         row.querySelector('[name="item_kind[]"]').value = 'part';
+        row.querySelector('[name="item_unit[]"]').value = 'szt.';
         row.querySelector('[name="item_vat[]"]').value = '23';
         row.querySelector('.js-gross').textContent = '0,00';
         body.appendChild(row);
@@ -56,6 +57,7 @@
             row.querySelector('[name="item_qty[]"]').value = '1';
             row.querySelector('[name="item_vat[]"]').value = '23';
             row.querySelector('[name="item_kind[]"]').value = 'part';
+            row.querySelector('[name="item_unit[]"]').value = 'szt.';
         } else {
             row.remove();
         }
@@ -64,6 +66,14 @@
     document.getElementById('discount_pct').addEventListener('input', recalc);
     body.addEventListener('input', recalc);
     body.addEventListener('change', recalc);
+    // zmiana rodzaju pozycji przełącza domyślną jednostkę (szt. <-> godz.), ale nie rusza ręcznie wybranej (l, kpl., m, kg)
+    body.addEventListener('change', function (e) {
+        if (e.target.name !== 'item_kind[]') { return; }
+        var unit = e.target.closest('.docs-row').querySelector('[name="item_unit[]"]');
+        if (unit.value === 'szt.' || unit.value === 'godz.') {
+            unit.value = e.target.value === 'labor' ? 'godz.' : 'szt.';
+        }
+    });
 
     // ---- podpowiedzi pozycji (od 3 znaków, debounce, anulowanie poprzedniego zapytania) ----
     var box = document.createElement('div');
@@ -78,6 +88,8 @@
         var row = activeInput.closest('.docs-row');
         activeInput.value = h.description;
         row.querySelector('[name="item_kind[]"]').value = h.kind === 'part' ? 'part' : 'labor';
+        var uSel = row.querySelector('[name="item_unit[]"]');
+        if (uSel.value === 'szt.' || uSel.value === 'godz.') { uSel.value = h.kind === 'part' ? 'szt.' : 'godz.'; }
         var price = row.querySelector('[name="item_price[]"]');
         if (!price.value) {
             price.value = Number(h.last_net).toFixed(2);
@@ -143,7 +155,7 @@
     var hint = document.getElementById('prefillHint');
     var ctimer = null, cctrl = null;
     function applyCustomer(c) {
-        ['customer_name', 'phone', 'email', 'nip', 'vin', 'plate', 'make_model', 'odometer'].forEach(function (f) {
+        ['customer_name', 'phone', 'email', 'nip', 'address', 'vin', 'plate', 'make_model', 'odometer'].forEach(function (f) {
             var el = document.getElementById(f);
             if (el && c[f] !== undefined && c[f] !== null) { el.value = c[f]; }
         });

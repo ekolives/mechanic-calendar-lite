@@ -11,7 +11,7 @@ if (!$doc) {
     http_response_code(404);
     die('Nie znaleziono dokumentu');
 }
-$stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate, discount_pct, line_net, line_gross FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+$stmt = $conn->prepare('SELECT kind, description, unit, qty, unit_net, vat_rate, discount_pct, line_net, line_gross FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
 $stmt->bind_param('i', $id);
 $stmt->execute();
 $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -40,7 +40,7 @@ $rows = '';
 foreach ($items as $i => $it) {
     $rows .= '<tr><td>' . ($i + 1) . '</td><td>' . $e($it['description']) . '</td>'
         . '<td>' . ($it['kind'] === 'part' ? 'Towar' : 'Usługa') . '</td>'
-        . '<td class="r">' . $e($fmtQty($it['qty'])) . '</td><td class="r">' . $e(doc_money($it['unit_net'])) . '</td>'
+        . '<td class="r">' . $e($fmtQty($it['qty']) . ' ' . $it['unit']) . '</td><td class="r">' . $e(doc_money($it['unit_net'])) . '</td>'
         . '<td class="r">' . ((float)$it['discount_pct'] > 0 ? $e($fmtQty($it['discount_pct'])) . '%' : '&ndash;') . '</td>'
         . '<td class="r">' . $e($fmtQty($it['vat_rate'])) . '%</td><td class="r">' . $e(doc_money($it['line_gross'])) . '</td></tr>';
 }
@@ -64,6 +64,7 @@ $vals = [
     'phone' => $e($doc['phone']),
     'email' => $e($doc['email']),
     'nip' => $e($doc['nip']),
+    'address' => $e($doc['address'] ?? ''),
     'vin' => $e($doc['vin']),
     'plate' => $e($doc['plate']),
     'make_model' => $e($doc['make_model']),
@@ -76,6 +77,8 @@ $vals = [
     'company_nip' => $e($s['company_nip'] ?? ''),
     'company_phone' => $e($s['company_phone'] ?? ''),
     'company_email' => $e($s['company_email'] ?? ''),
+    'rodo_clause' => (($s['print_rodo'] ?? '1') === '1')
+        ? '<div class="rodo">' . $e(doc_rodo_short($s)) . ' <a href="' . $e(doc_privacy_url()) . '">' . $e(doc_privacy_url()) . '</a></div>' : '',
     'company_footer' => nl2br($e($s['company_footer'] ?? '')),
 ];
 $map = [];

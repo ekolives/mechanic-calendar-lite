@@ -8,13 +8,13 @@
   Szablon wydruku. Można go dowolnie edytować (logo i stopka firmy pochodzą z ustawień dokumentów).
   Dostępne znaczniki (wartości są escapowane, chyba że zaznaczono "HTML"):
     {{doc_title}} {{number}} {{doc_date}} {{valid_line}}(HTML) {{source_line}}(HTML) {{discount_line}}(HTML) {{total_net}} {{total_vat}} {{total}}(brutto)
-    {{customer_name}} {{phone}} {{email}} {{nip}} {{vin}} {{plate}} {{make_model}} {{odometer}}
+    {{customer_name}} {{phone}} {{email}} {{nip}} {{address}} {{vin}} {{plate}} {{make_model}} {{odometer}}
     {{notes}}(HTML) {{items}}(HTML, wiersze tabeli)
     {{company_logo}}(HTML) {{company_name}} {{company_address}} {{company_nip}} {{company_phone}} {{company_email}}
-    {{company_footer}}(HTML)
+    {{company_footer}}(HTML) {{rodo_clause}}(HTML)
 -->
 <style>
-  @page { size: A4; margin: 14mm; }
+  @page { size: A4; margin: 14mm; @bottom-right { content: "Strona " counter(page) " / " counter(pages); font: 10px Arial, sans-serif; color: #555; } }
   * { box-sizing: border-box; }
   body { font: 13px/1.45 Arial, Helvetica, sans-serif; color: #111; margin: 0; }
   .page { max-width: 190mm; margin: 0 auto; padding: 8mm 0; }
@@ -34,7 +34,7 @@
   table.items { table-layout: fixed; }
   table.items th:nth-child(1), table.items td:nth-child(1) { width: 9mm; }
   table.items th:nth-child(3), table.items td:nth-child(3) { width: 17mm; }  /* Rodzaj: Usługa / Towar */
-  table.items th:nth-child(4), table.items td:nth-child(4) { width: 15mm; }
+  table.items th:nth-child(4), table.items td:nth-child(4) { width: 21mm; }
   table.items th:nth-child(5), table.items td:nth-child(5) { width: 26mm; }
   table.items th:nth-child(6), table.items td:nth-child(6) { width: 15mm; }
   table.items th:nth-child(7), table.items td:nth-child(7) { width: 15mm; }
@@ -44,8 +44,17 @@
   .total { text-align: right; font-size: 17px; font-weight: bold; margin: 4px 0 12px; padding-right: 6px; }
   .notes { margin-top: 10px; }
   footer { margin-top: 28px; border-top: 1px solid #999; padding-top: 8px; font-size: 11px; color: #444; }
+  .rodo { margin-top: 8px; font-size: 9px; line-height: 1.35; color: #555; }
+  .rodo a { color: #555; word-break: break-all; }
   .noprint { margin: 12px 0; text-align: right; }
   .noprint button { font: inherit; padding: 6px 14px; cursor: pointer; }
+  /* wydruk wielostronicowy: nagłówek tabeli powtarza się na każdej stronie, wiersz pozycji nie jest rozcinany */
+  table.items thead { display: table-header-group; }
+  table.items tfoot { display: table-footer-group; }
+  table.items tr { break-inside: avoid; page-break-inside: avoid; }
+  .totals { break-inside: avoid; page-break-inside: avoid; }  /* sumy zawsze razem, nie rozdzielone na dwie strony */
+  .cols, header { break-inside: avoid; page-break-inside: avoid; }
+  footer { break-inside: avoid; page-break-inside: avoid; }
   @media print { .noprint { display: none; } .page { padding: 0; max-width: none; } }
 </style>
 </head>
@@ -72,6 +81,7 @@
       <strong>{{customer_name}}</strong><br>
       Tel.: {{phone}}<br>
       {{email}}<br>
+      {{address}}<br>
       NIP: {{nip}}
     </div>
     <div class="box">
@@ -91,12 +101,14 @@
       {{items}}
     </tbody>
   </table>
-  <div class="sums">{{discount_line}}Razem netto: {{total_net}} zł<br>VAT: {{total_vat}} zł</div>
-  <div class="total">Razem brutto: {{total}} zł</div>
+  <div class="totals">
+    <div class="sums">{{discount_line}}Razem netto: {{total_net}} zł<br>VAT: {{total_vat}} zł</div>
+    <div class="total">Razem brutto: {{total}} zł</div>
+  </div>
 
   <div class="notes">{{notes}}</div>
 
-  <footer>{{company_footer}}</footer>
+  <footer>{{company_footer}}{{rodo_clause}}</footer>
 </div>
 </body>
 </html>

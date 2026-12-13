@@ -27,7 +27,7 @@ if ($kind === 'items') {
         $val = $field === 'phone' ? doc_normalize_phone($q) : doc_normalize($q);
         $like = addcslashes($val, '%_\\') . '%';
         $col = $cols[$field];
-        $stmt = $conn->prepare("SELECT customer_name, phone, email, nip, vin, plate, make_model, odometer FROM documents WHERE $col LIKE ? ORDER BY document_id DESC LIMIT 30");
+        $stmt = $conn->prepare("SELECT customer_name, phone, email, nip, address, vin, plate, make_model, odometer FROM documents WHERE $col LIKE ? ORDER BY document_id DESC LIMIT 30");
         $stmt->bind_param('s', $like);
         $stmt->execute();
         $seen = [];

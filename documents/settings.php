@@ -2,6 +2,7 @@
 require_once __DIR__ . '/_bootstrap.php';
 
 $s = doc_settings($conn);
+$privacyUrl = doc_privacy_url();
 $pageTitle = 'Ustawienia dokumentów';
 include __DIR__ . '/_header.php';
 ?>
@@ -36,6 +37,14 @@ include __DIR__ . '/_header.php';
             <div class="settings-field settings-field-wide">
                 <label for="company_footer">Stopka wydruku (dodatkowy tekst, np. konto, zastrzeżenia)</label>
                 <textarea id="company_footer" name="company_footer" rows="4" maxlength="2000"><?php echo $h($s['company_footer'] ?? ''); ?></textarea>
+            </div>
+            <div class="settings-field settings-field-wide">
+                <label for="privacy_text">Polityka prywatności (treść strony dla klienta; puste = tekst domyślny)</label>
+                <textarea id="privacy_text" name="privacy_text" rows="12" maxlength="20000" placeholder="<?php echo $h('Zostaw puste, aby użyć tekstu domyślnego'); ?>"><?php echo $h($s['privacy_text'] ?? ''); ?></textarea>
+                <p class="settings-hint">Strona publiczna (bez logowania), na którą wskazuje link na wydruku: <a href="<?php echo $h($privacyUrl); ?>" target="_blank" rel="noopener"><?php echo $h($privacyUrl); ?></a>. Tekst domyślny jest wzorem – warto go omówić z księgową.</p>
+            </div>
+            <div class="settings-field settings-field-wide">
+                <label class="settings-check"><input type="checkbox" name="print_rodo" value="1" <?php echo ($s['print_rodo'] ?? '1') === '1' ? 'checked' : ''; ?>> <span>Drukuj klauzulę RODO i link do polityki w stopce dokumentu</span></label>
             </div>
             <div class="settings-field">
                 <label for="validity_days">Domyślna ważność wyceny (dni)</label>

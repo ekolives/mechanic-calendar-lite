@@ -22,7 +22,7 @@ if ($id > 0) {
         http_response_code(404);
         die('Nie znaleziono dokumentu');
     }
-    $stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+    $stmt = $conn->prepare('SELECT kind, description, unit, qty, unit_net, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -35,7 +35,7 @@ if ($id > 0) {
     $doc = [
         'document_id' => 0, 'doc_type' => $type, 'number' => '', 'doc_date' => $today,
         'valid_until' => date('Y-m-d', strtotime('+' . doc_validity_days($settings) . ' days')),
-        'customer_name' => '', 'phone' => '', 'email' => '', 'nip' => '',
+        'customer_name' => '', 'phone' => '', 'email' => '', 'nip' => '', 'address' => '',
         'vin' => '', 'plate' => '', 'make_model' => '', 'odometer' => '', 'notes' => '', 'total' => 0, 'total_net' => 0,
         'source_document_id' => null, 'discount_pct' => 0, 'status' => DOC_STATUS_DRAFT, 'decision' => DOC_DECISION_PENDING,
     ];
@@ -67,11 +67,11 @@ if ($id > 0) {
         $src = $stmt->get_result()->fetch_assoc();
         $stmt->close();
         if ($src) {
-            foreach (['customer_name', 'phone', 'email', 'nip', 'vin', 'plate', 'make_model', 'odometer', 'notes'] as $f) {
+            foreach (['customer_name', 'phone', 'email', 'nip', 'address', 'vin', 'plate', 'make_model', 'odometer', 'notes'] as $f) {
                 $doc[$f] = $src[$f];
             }
             $doc['source_document_id'] = (int)$src['document_id'];
-            $stmt = $conn->prepare('SELECT kind, description, qty, unit_net, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
+            $stmt = $conn->prepare('SELECT kind, description, unit, qty, unit_net, vat_rate, discount_pct FROM document_items WHERE document_id = ? ORDER BY sort, item_id');
             $stmt->bind_param('i', $fromDoc);
             $stmt->execute();
             $items = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -84,7 +84,7 @@ $formToken = $_GET['form'] ?? '';
 $formData = is_string($formToken) ? ($_SESSION['document_form'][$formToken] ?? null) : null;
 if (is_array($formData)) {
     unset($_SESSION['document_form'][$formToken]);
-    foreach (['doc_date', 'valid_until', 'customer_name', 'phone', 'email', 'nip', 'vin', 'plate',
+    foreach (['doc_date', 'valid_until', 'customer_name', 'phone', 'email', 'nip', 'address', 'vin', 'plate',
         'make_model', 'odometer', 'notes', 'source_document_id', 'discount_pct'] as $field) {
         if (isset($formData[$field]) && is_string($formData[$field])) {
             $doc[$field] = $formData[$field];
@@ -98,6 +98,7 @@ if (is_array($formData)) {
         $items[] = [
             'kind' => $formData['item_kind'][$i] ?? 'part',
             'description' => $description,
+            'unit' => $formData['item_unit'][$i] ?? '',
             'qty' => $formData['item_qty'][$i] ?? '',
             'unit_net' => $formData['item_price'][$i] ?? '',
             'vat_rate' => $formData['item_vat'][$i] ?? DOC_DEFAULT_VAT,
@@ -107,7 +108,7 @@ if (is_array($formData)) {
 }
 
 if (!$items) {
-    $items = [['kind' => 'part', 'description' => '', 'qty' => '1', 'unit_net' => '', 'vat_rate' => DOC_DEFAULT_VAT, 'discount_pct' => '']];
+    $items = [['kind' => 'part', 'description' => '', 'unit' => 'szt.', 'qty' => '1', 'unit_net' => '', 'vat_rate' => DOC_DEFAULT_VAT, 'discount_pct' => '']];
 }
 
 $isQuote = (int)$doc['doc_type'] === DOC_TYPE_QUOTE;
@@ -198,6 +199,10 @@ include __DIR__ . '/_header.php';
                 <input id="nip" type="text" name="nip" value="<?php echo $h($doc['nip']); ?>" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="NIP: dokładnie 10 cyfr" autocomplete="off">
             </div>
             <div class="settings-field">
+                <label for="address">Adres</label>
+                <input id="address" type="text" name="address" value="<?php echo $h($doc['address'] ?? ''); ?>" maxlength="255" autocomplete="off" placeholder="ulica, kod, miasto (opcjonalnie)">
+            </div>
+            <div class="settings-field">
                 <label for="vin">VIN</label>
                 <input id="vin" type="text" name="vin" value="<?php echo $h($doc['vin']); ?>" maxlength="17" pattern="[A-Za-z0-9]{17}" title="VIN: dokładnie 17 znaków (litery i cyfry)" autocomplete="off" autocapitalize="characters" style="text-transform: uppercase">
             </div>
@@ -225,6 +230,7 @@ include __DIR__ . '/_header.php';
                     <th class="col-kind">Rodzaj</th>
                     <th>Opis</th>
                     <th class="col-qty">Ilość</th>
+                    <th class="col-unit">Jedn.</th>
                     <th class="col-price">Cena netto</th>
                     <th class="col-disc">Rabat %</th>
                     <th class="col-vat">VAT</th>
@@ -243,6 +249,14 @@ include __DIR__ . '/_header.php';
                         </td>
                         <td class="docs-cell-desc"><input type="text" name="item_desc[]" value="<?php echo $h($it['description']); ?>" maxlength="255" autocomplete="off" placeholder="Wpisz min. 3 znaki, aby zobaczyć podpowiedzi"></td>
                         <td class="col-qty"><input type="text" inputmode="decimal" name="item_qty[]" value="<?php echo $h(is_array($formData) ? $it['qty'] : rtrim(rtrim(number_format((float)$it['qty'], 2, '.', ''), '0'), '.')); ?>"></td>
+                        <td class="col-unit">
+                            <select name="item_unit[]">
+                                <?php $curUnit = in_array($it['unit'] ?? '', DOC_UNITS, true) ? $it['unit'] : doc_default_unit((string)$it['kind']); ?>
+                                <?php foreach (DOC_UNITS as $u): ?>
+                                    <option value="<?php echo $h($u); ?>" <?php echo $curUnit === $u ? 'selected' : ''; ?>><?php echo $h($u); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </td>
                         <td class="col-price"><input type="text" inputmode="decimal" name="item_price[]" value="<?php echo $h(is_array($formData) || $it['unit_net'] === '' ? $it['unit_net'] : number_format((float)$it['unit_net'], 2, '.', '')); ?>"></td>
                         <td class="col-disc"><input type="text" inputmode="decimal" name="item_disc[]" value="<?php echo $h(((float)$it['discount_pct']) > 0 || is_array($formData) ? rtrim(rtrim(number_format((float)$it['discount_pct'], 2, '.', ''), '0'), '.') : ''); ?>" placeholder="0"></td>
                         <td class="col-vat">
