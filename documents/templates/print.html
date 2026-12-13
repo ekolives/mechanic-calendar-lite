@@ -7,7 +7,7 @@
 <!--
   Szablon wydruku. Można go dowolnie edytować (logo i stopka firmy pochodzą z ustawień dokumentów).
   Dostępne znaczniki (wartości są escapowane, chyba że zaznaczono "HTML"):
-    {{doc_title}} {{number}} {{doc_date}} {{valid_line}}(HTML) {{total_net}} {{total_vat}} {{total}}(brutto)
+    {{doc_title}} {{number}} {{doc_date}} {{valid_line}}(HTML) {{source_line}}(HTML) {{total_net}} {{total_vat}} {{total}}(brutto)
     {{customer_name}} {{phone}} {{email}} {{nip}} {{vin}} {{plate}} {{make_model}} {{odometer}}
     {{notes}}(HTML) {{items}}(HTML, wiersze tabeli)
     {{company_logo}}(HTML) {{company_name}} {{company_address}} {{company_nip}} {{company_phone}} {{company_email}}
@@ -63,7 +63,7 @@
   </header>
 
   <h1>{{doc_title}} {{number}}</h1>
-  <div class="meta">Data: {{doc_date}}{{valid_line}}</div>
+  <div class="meta">Data: {{doc_date}}{{valid_line}}{{source_line}}</div>
 
   <div class="cols">
     <div class="box">

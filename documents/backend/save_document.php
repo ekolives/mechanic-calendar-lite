@@ -122,6 +122,7 @@ if ($total > 9999999999) {
 }
 
 $vinNorm = doc_normalize($vin);
+$phoneNorm = doc_normalize_phone($phone);
 $plateNorm = doc_normalize($plate);
 $user = (string)$userName;
 $validParam = $validUntil === '' ? null : $validUntil;
@@ -131,17 +132,21 @@ $conn->begin_transaction();
 try {
     if ($id > 0) {
         // typ i numer dokumentu się nie zmieniają
-        $chk = $conn->prepare('SELECT 1 FROM documents WHERE document_id = ? AND doc_type = ? FOR UPDATE');
+        $chk = $conn->prepare('SELECT status FROM documents WHERE document_id = ? AND doc_type = ? FOR UPDATE');
         $chk->bind_param('ii', $id, $type);
         $chk->execute();
-        if ($chk->get_result()->num_rows === 0) {
+        $cur = $chk->get_result()->fetch_assoc();
+        $chk->close();
+        if (!$cur) {
             throw new RuntimeException('Nie znaleziono dokumentu.');
         }
-        $chk->close();
+        if ($cur['status'] !== DOC_STATUS_DRAFT) {
+            throw new DomainException('Dokument jest zatwierdzony - najpierw zmień status na „Szkic”.');
+        }
 
-        $stmt = $conn->prepare('UPDATE documents SET sys_updatedby = ?, doc_date = ?, valid_until = ?, customer_name = ?, phone = ?, email = ?, nip = ?,
+        $stmt = $conn->prepare('UPDATE documents SET sys_updatedby = ?, doc_date = ?, valid_until = ?, customer_name = ?, phone = ?, phone_norm = ?, email = ?, nip = ?,
             vin = ?, vin_norm = ?, plate = ?, plate_norm = ?, make_model = ?, odometer = ?, notes = ?, total_net = ?, total = ? WHERE document_id = ?');
-        $stmt->bind_param('ssssssssssssssddi', $user, $docDate, $validParam, $customer, $phone, $email, $nip,
+        $stmt->bind_param('sssssssssssssssddi', $user, $docDate, $validParam, $customer, $phone, $phoneNorm, $email, $nip,
             $vin, $vinNorm, $plate, $plateNorm, $makeModel, $odometer, $notes, $totalNet, $total, $id);
         $stmt->execute();
         $stmt->close();
@@ -153,9 +158,9 @@ try {
         $action = 'edycja';
     } else {
         $number = doc_next_number($conn, $type, $docDate);
-        $stmt = $conn->prepare('INSERT INTO documents (sys_submiter, sys_updatedby, doc_type, `number`, doc_date, valid_until, customer_name, phone, email, nip,
-            vin, vin_norm, plate, plate_norm, make_model, odometer, notes, total_net, total, source_document_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-        $stmt->bind_param('ssi' . str_repeat('s', 14) . 'ddi', $user, $user, $type, $number, $docDate, $validParam, $customer, $phone, $email, $nip,
+        $stmt = $conn->prepare('INSERT INTO documents (sys_submiter, sys_updatedby, doc_type, `number`, doc_date, valid_until, customer_name, phone, phone_norm, email, nip,
+            vin, vin_norm, plate, plate_norm, make_model, odometer, notes, total_net, total, source_document_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        $stmt->bind_param('ssi' . str_repeat('s', 15) . 'ddi', $user, $user, $type, $number, $docDate, $validParam, $customer, $phone, $phoneNorm, $email, $nip,
             $vin, $vinNorm, $plate, $plateNorm, $makeModel, $odometer, $notes, $totalNet, $total, $sourceParam);
         $stmt->execute();
         $id = (int)$conn->insert_id;
@@ -176,6 +181,9 @@ try {
     $ins->close();
     $sug->close();
     $conn->commit();
+} catch (DomainException $e) {
+    $conn->rollback();
+    $fail($e->getMessage());
 } catch (Throwable $e) {
     $conn->rollback();
     error_log('save_document: ' . $e->getMessage());

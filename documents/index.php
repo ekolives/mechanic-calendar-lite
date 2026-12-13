@@ -12,9 +12,16 @@ $params = [];
 if ($q !== '') {
     $like = '%' . addcslashes($q, '%_\\') . '%';
     $norm = '%' . addcslashes(doc_normalize($q), '%_\\') . '%';
-    $where[] = '(customer_name LIKE ? OR phone LIKE ? OR `number` LIKE ? OR vin_norm LIKE ? OR plate_norm LIKE ? OR make_model LIKE ?)';
-    $types .= 'ssssss';
-    array_push($params, $like, $like, $like, $norm, $norm, $like);
+    $phoneDigits = doc_normalize_phone($q);
+    if ($phoneDigits !== '') {
+        $where[] = '(customer_name LIKE ? OR phone LIKE ? OR phone_norm LIKE ? OR `number` LIKE ? OR vin_norm LIKE ? OR plate_norm LIKE ? OR make_model LIKE ?)';
+        $types .= 'sssssss';
+        array_push($params, $like, $like, '%' . $phoneDigits . '%', $like, $norm, $norm, $like);
+    } else {
+        $where[] = '(customer_name LIKE ? OR phone LIKE ? OR `number` LIKE ? OR vin_norm LIKE ? OR plate_norm LIKE ? OR make_model LIKE ?)';
+        $types .= 'ssssss';
+        array_push($params, $like, $like, $like, $norm, $norm, $like);
+    }
 }
 if ($type === DOC_TYPE_QUOTE || $type === DOC_TYPE_WORK_DONE) {
     $where[] = 'doc_type = ?';
@@ -35,7 +42,7 @@ $pages = max(1, (int)ceil($total / $perPage));
 $page = min($page, $pages);
 $offset = ($page - 1) * $perPage;
 
-$stmt = $conn->prepare("SELECT document_id, doc_type, `number`, doc_date, valid_until, customer_name, phone, make_model, total
+$stmt = $conn->prepare("SELECT document_id, doc_type, status, `number`, (SELECT s.`number` FROM documents s WHERE s.document_id = documents.source_document_id) AS source_number, doc_date, valid_until, customer_name, phone, make_model, total
     FROM documents $whereSql ORDER BY doc_date DESC, document_id DESC LIMIT ? OFFSET ?");
 $types2 = $types . 'ii';
 $params2 = array_merge($params, [$perPage, $offset]);
@@ -96,9 +103,10 @@ $qs = static fn(array $extra): string => http_build_query(array_merge(['q' => $q
                     $expired = $isQuote && $r['valid_until'] && $r['valid_until'] < $today;
                 ?>
                     <tr>
-                        <td><a href="edit.php?id=<?php echo (int)$r['document_id']; ?>"><strong><?php echo $h($r['number']); ?></strong></a></td>
+                        <td><a href="edit.php?id=<?php echo (int)$r['document_id']; ?>"><strong><?php echo $h($r['number']); ?></strong></a><?php if (!empty($r['source_number'])): ?><br><small>z <?php echo $h($r['source_number']); ?></small><?php endif; ?></td>
                         <td>
                             <span class="docs-badge <?php echo $isQuote ? '' : 'docs-badge-done'; ?>"><?php echo $h(doc_type_label((int)$r['doc_type'])); ?></span>
+                            <span class="docs-badge <?php echo $r['status'] === DOC_STATUS_FINAL ? 'docs-badge-done' : 'docs-badge-draft'; ?>"><?php echo $h(doc_status_label((string)$r['status'])); ?></span>
                             <?php if ($expired): ?><span class="docs-badge docs-badge-expired">po terminie</span><?php endif; ?>
                         </td>
                         <td><?php echo $h($r['doc_date']); ?></td>

@@ -6,6 +6,9 @@
 
 const DOC_TYPE_QUOTE = 1;      // wycena
 const DOC_TYPE_WORK_DONE = 2;  // wykonane prace
+const DOC_STATUS_DRAFT = 'draft';  // szkic: można edytować i usuwać
+const DOC_STATUS_FINAL = 'final';  // zatwierdzony: zablokowany, zmiana statusu tylko przez admina
+const DOC_STATUSES = [DOC_STATUS_DRAFT, DOC_STATUS_FINAL];
 const DOC_DEFAULT_VALIDITY_DAYS = 14;
 const DOC_DEFAULT_VAT = 23;
 const DOC_VAT_RATES = [23, 8, 5, 0];
@@ -34,6 +37,25 @@ function doc_clean_nip(string $value): string
 function doc_normalize(string $value): string
 {
     return mb_strtoupper(preg_replace('/[\s\-\.]+/u', '', $value) ?? '', 'UTF-8');
+}
+
+/** Etykieta statusu dokumentu. */
+function doc_status_label(string $status): string
+{
+    return $status === DOC_STATUS_FINAL ? 'Zatwierdzony' : 'Szkic';
+}
+
+/** Normalizacja telefonu do porównań: same cyfry, bez prefiksu kraju 48 / 0048 (+48 600 100 200 == 600100200). */
+function doc_normalize_phone(string $value): string
+{
+    $digits = preg_replace('/\D+/', '', $value) ?? '';
+    if (strpos($digits, '00') === 0) {
+        $digits = substr($digits, 2);
+    }
+    if (strlen($digits) === 11 && strpos($digits, '48') === 0) {
+        $digits = substr($digits, 2);
+    }
+    return $digits;
 }
 
 /** Ten sam wyraz w SQL dla kolumn bez kolumny *_norm (calendar_slots). */

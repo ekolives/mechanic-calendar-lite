@@ -43,3 +43,5 @@
   .docs-items td { display: block; width: auto !important; }
   .docs-items .col-sum { text-align: left; padding-top: 4px; }
 }
+.docs-badge-draft { background: #fef3c7; color: #92400e; }
+.docs-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }

@@ -520,6 +520,7 @@ CREATE TABLE IF NOT EXISTS `documents` (
   `valid_until` date DEFAULT NULL,
   `customer_name` varchar(255) NOT NULL DEFAULT '',
   `phone` varchar(50) NOT NULL DEFAULT '',
+  `phone_norm` varchar(50) NOT NULL DEFAULT '',
   `email` varchar(255) NOT NULL DEFAULT '',
   `nip` varchar(20) NOT NULL DEFAULT '',
   `vin` varchar(50) NOT NULL DEFAULT '',
@@ -532,11 +533,14 @@ CREATE TABLE IF NOT EXISTS `documents` (
   `total_net` decimal(12,2) NOT NULL DEFAULT 0.00,
   `total` decimal(12,2) NOT NULL DEFAULT 0.00 COMMENT 'brutto',
   `source_document_id` int(11) DEFAULT NULL,
+  `slot_id` int(11) DEFAULT NULL COMMENT 'rezerwacja utworzona z tego dokumentu',
+  `status` varchar(10) NOT NULL DEFAULT 'draft' COMMENT 'draft / final',
   PRIMARY KEY (`document_id`),
   UNIQUE KEY `number` (`number`),
   KEY `vin_norm` (`vin_norm`),
   KEY `plate_norm` (`plate_norm`),
   KEY `phone` (`phone`),
+  KEY `phone_norm` (`phone_norm`),
   KEY `doc_date` (`doc_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
@@ -550,6 +554,7 @@ CREATE TABLE IF NOT EXISTS `document_items` (
   `vat_rate` decimal(5,2) NOT NULL DEFAULT 23.00,
   `line_net` decimal(12,2) NOT NULL DEFAULT 0.00,
   `line_gross` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `hours` decimal(5,2) DEFAULT NULL COMMENT 'czas pracy (godz.), opcjonalny',
   `sort` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`item_id`),
   KEY `document_id` (`document_id`),

@@ -37,7 +37,7 @@ if ($id > 0) {
         'valid_until' => date('Y-m-d', strtotime('+' . doc_validity_days($settings) . ' days')),
         'customer_name' => '', 'phone' => '', 'email' => '', 'nip' => '',
         'vin' => '', 'plate' => '', 'make_model' => '', 'odometer' => '', 'notes' => '', 'total' => 0, 'total_net' => 0,
-        'source_document_id' => null,
+        'source_document_id' => null, 'status' => DOC_STATUS_DRAFT,
     ];
 
     // Wstępne dane z rezerwacji w kalendarzu (przycisk w modalu rezerwacji)
@@ -110,6 +110,7 @@ if (!$items) {
 }
 
 $isQuote = (int)$doc['doc_type'] === DOC_TYPE_QUOTE;
+$locked = $id > 0 && ($doc['status'] ?? DOC_STATUS_DRAFT) !== DOC_STATUS_DRAFT;
 $related = $id > 0 ? doc_find_for_vehicle($conn, (string)$doc['vin'], (string)$doc['plate'], $id) : [];
 $reservations = $id > 0 ? doc_find_reservations($conn, (int)$userId, (string)$doc['vin'], (string)$doc['plate']) : [];
 
@@ -124,6 +125,16 @@ if (!empty($doc['source_document_id'])) {
     $stmt->close();
 }
 $derived = [];
+$existingCopies = [];
+if ($id === 0 && !empty($doc['source_document_id'])) {
+    // nowe wykonane prace z wyceny: sprawdź, czy kopia już istnieje
+    $stmt = $conn->prepare('SELECT document_id, `number` FROM documents WHERE source_document_id = ?');
+    $sid = (int)$doc['source_document_id'];
+    $stmt->bind_param('i', $sid);
+    $stmt->execute();
+    $existingCopies = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+}
 if ($id > 0 && $isQuote) {
     $stmt = $conn->prepare('SELECT document_id, `number` FROM documents WHERE source_document_id = ?');
     $stmt->bind_param('i', $id);
@@ -141,9 +152,14 @@ include __DIR__ . '/_header.php';
     <input type="hidden" name="doc_type" value="<?php echo (int)$doc['doc_type']; ?>">
     <input type="hidden" name="source_document_id" value="<?php echo (int)($doc['source_document_id'] ?? 0); ?>">
 
+    <fieldset class="docs-fieldset" <?php echo $locked ? 'disabled' : ''; ?>>
     <section class="settings-card">
         <div class="settings-card-head">
-            <h2><?php echo $h(doc_type_label((int)$doc['doc_type'])); ?><?php echo $id > 0 ? ' ' . $h($doc['number']) : ' (nowa)'; ?></h2>
+            <h2><?php echo $h(doc_type_label((int)$doc['doc_type'])); ?><?php echo $id > 0 ? ' ' . $h($doc['number']) : ' (nowa)'; ?><?php if ($id > 0): ?> <span class="docs-badge <?php echo $locked ? 'docs-badge-done' : 'docs-badge-draft'; ?>"><?php echo $h(doc_status_label((string)$doc['status'])); ?></span><?php endif; ?></h2>
+            <?php if ($locked): ?><p>Dokument jest zatwierdzony i zablokowany. Aby go edytować, zmień status na „Szkic”.</p><?php endif; ?>
+            <?php if ($existingCopies): ?><p class="settings-hint" style="color:#991b1b"><strong>Uwaga:</strong> z tej wyceny powstały już wykonane prace:
+                <?php foreach ($existingCopies as $c): ?><a href="edit.php?id=<?php echo (int)$c['document_id']; ?>"><?php echo $h($c['number']); ?></a> <?php endforeach; ?>
+                Zapisanie utworzy kolejny dokument.</p><?php endif; ?>
             <?php if ($sourceNumber): ?><p>Utworzone na podstawie wyceny <a href="edit.php?id=<?php echo (int)$doc['source_document_id']; ?>"><?php echo $h($sourceNumber); ?></a></p><?php endif; ?>
         </div>
 
@@ -279,16 +295,31 @@ include __DIR__ . '/_header.php';
                 <?php if ($id > 0): ?>
                     <a href="print.php?id=<?php echo (int)$id; ?>" target="_blank" rel="noopener" class="settings-btn">Drukuj</a>
                     <?php if ($isQuote): ?>
-                        <a href="edit.php?type=<?php echo DOC_TYPE_WORK_DONE; ?>&amp;from=<?php echo (int)$id; ?>" class="settings-btn">Przekształć w wykonane prace</a>
+                        <a href="edit.php?type=<?php echo DOC_TYPE_WORK_DONE; ?>&amp;from=<?php echo (int)$id; ?>" class="settings-btn"<?php echo $derived ? ' onclick="return confirm(\'Z tej wyceny powstały już wykonane prace. Utworzyć kolejną kopię?\');"' : ''; ?>>Przekształć w wykonane prace</a>
                     <?php endif; ?>
                 <?php endif; ?>
-                <button type="submit" class="settings-btn settings-btn-primary">Zapisz</button>
+                <?php if (!$locked): ?><button type="submit" class="settings-btn settings-btn-primary">Zapisz</button><?php endif; ?>
             </div>
         </div>
     </section>
+    </fieldset>
 </form>
 
 <?php if ($id > 0): ?>
+    <form method="post" action="backend/set_status.php" class="docs-status-form" onsubmit="return confirm('Zmienić status dokumentu?');">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+        <?php if ($locked): ?>
+            <input type="hidden" name="status" value="<?php echo DOC_STATUS_DRAFT; ?>">
+            <button type="submit" class="settings-btn">Zmień status na „Szkic” (odblokuj edycję)</button>
+        <?php else: ?>
+            <input type="hidden" name="status" value="<?php echo DOC_STATUS_FINAL; ?>">
+            <button type="submit" class="settings-btn">Zatwierdź dokument (zablokuj edycję)</button>
+        <?php endif; ?>
+    </form>
+<?php endif; ?>
+
+<?php if ($id > 0 && !$locked): ?>
     <form method="post" action="backend/delete_document.php" onsubmit="return confirm('Usunąć ten dokument? Tej operacji nie można cofnąć.');">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">

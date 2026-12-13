@@ -22,6 +22,19 @@ $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBS
 $fmtQty = static fn($q): string => rtrim(rtrim(number_format((float)$q, 2, ',', ''), '0'), ',');
 $isQuote = (int)$doc['doc_type'] === DOC_TYPE_QUOTE;
 
+$sourceLine = '';
+if (!empty($doc['source_document_id'])) {
+    $stmt = $conn->prepare('SELECT `number` FROM documents WHERE document_id = ?');
+    $sid = (int)$doc['source_document_id'];
+    $stmt->bind_param('i', $sid);
+    $stmt->execute();
+    $srcNumber = $stmt->get_result()->fetch_assoc()['number'] ?? '';
+    $stmt->close();
+    if ($srcNumber !== '') {
+        $sourceLine = ' &middot; Na podstawie wyceny: ' . $e($srcNumber);
+    }
+}
+
 $rows = '';
 foreach ($items as $i => $it) {
     $rows .= '<tr><td>' . ($i + 1) . '</td><td>' . $e($it['description']) . '</td>'
@@ -40,6 +53,7 @@ $vals = [
     'number' => $e($doc['number']),
     'doc_date' => $e($doc['doc_date']),
     'valid_line' => ($isQuote && $doc['valid_until']) ? ' &middot; Wycena ważna do: ' . $e($doc['valid_until']) : '',
+    'source_line' => $sourceLine,
     'total_net' => $e(doc_money($doc['total_net'])),
     'total_vat' => $e(doc_money((float)$doc['total'] - (float)$doc['total_net'])),
     'total' => $e(doc_money($doc['total'])),

@@ -22,9 +22,9 @@ if ($kind === 'items') {
     }
 } elseif ($kind === 'customer') {
     $field = (string)($_GET['field'] ?? '');
-    $cols = ['vin' => 'vin_norm', 'plate' => 'plate_norm', 'phone' => 'phone'];
+    $cols = ['vin' => 'vin_norm', 'plate' => 'plate_norm', 'phone' => 'phone_norm'];
     if (isset($cols[$field]) && mb_strlen($q, 'UTF-8') >= 3) {
-        $val = $field === 'phone' ? $q : doc_normalize($q);
+        $val = $field === 'phone' ? doc_normalize_phone($q) : doc_normalize($q);
         $like = addcslashes($val, '%_\\') . '%';
         $col = $cols[$field];
         $stmt = $conn->prepare("SELECT customer_name, phone, email, nip, vin, plate, make_model, odometer FROM documents WHERE $col LIKE ? ORDER BY document_id DESC LIMIT 30");
@@ -33,7 +33,7 @@ if ($kind === 'items') {
         $seen = [];
         $res = $stmt->get_result();
         while ($r = $res->fetch_assoc()) {
-            $key = doc_normalize($r['vin']) . '|' . doc_normalize($r['plate']) . '|' . $r['phone'];
+            $key = doc_normalize($r['vin']) . '|' . doc_normalize($r['plate']) . '|' . doc_normalize_phone($r['phone']);
             if (isset($seen[$key])) {
                 continue; // tylko najnowszy dokument danego auta/klienta
             }
