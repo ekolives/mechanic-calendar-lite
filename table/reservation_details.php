@@ -243,7 +243,6 @@ $state = (int)$slot['reservation_state'];
                         <div class="settings-card-head"><h2>Wyceny i wykonane prace</h2></div>
                         <div class="settings-form-actions">
                             <a class="settings-btn settings-btn-primary" href="../documents/edit.php?type=1&amp;slot_id=<?php echo (int)$slot['slot_id']; ?>">+ Nowa wycena</a>
-                            <a class="settings-btn settings-btn-primary" href="../documents/edit.php?type=2&amp;slot_id=<?php echo (int)$slot['slot_id']; ?>">+ Nowe wykonane prace</a>
                         </div>
                         <?php if ($vehicleDocs): ?>
                             <ul>
