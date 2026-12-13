@@ -342,6 +342,14 @@ include __DIR__ . '/_header.php';
         </form>
     <?php endif; ?>
 
+    <form method="post" action="backend/send_email.php" class="docs-email-box" onsubmit="return confirm('Wysłać dokument e-mailem do klienta?');">
+        <?php echo csrf_field(); ?>
+        <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+        <label for="to_email">Wyślij klientowi e-mailem:</label>
+        <input id="to_email" type="email" name="to_email" value="<?php echo $h($doc['email'] ?? ''); ?>" maxlength="255" placeholder="adres e-mail klienta">
+        <button type="submit" class="settings-btn">Wyślij e-mailem</button>
+    </form>
+
     <div class="docs-bottom-row">
         <form method="post" action="backend/set_status.php" onsubmit="return confirm('Zmienić status dokumentu?');">
             <?php echo csrf_field(); ?>
