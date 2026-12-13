@@ -118,9 +118,10 @@ body.rsv-open { overflow: hidden; }
 .rsv-busy-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rsv-sel { position: absolute; top: 0; bottom: 0; background: rgba(37, 99, 235, .85); border: 2px solid #1d4ed8; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; pointer-events: none; z-index: 2; }
 .rsv-sel-t { white-space: nowrap; }
-.rsv-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 18px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
-.rsv-summary { flex: 1 1 260px; font-weight: 600; }
-.rsv-foot label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
+.rsv-foot { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 18px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+.rsv-summary { flex: 1 1 260px; min-width: 0; font-weight: 600; }
+.rsv-foot .settings-btn { margin: 0; }
+.rsv-foot label { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
 .rsv-foot input[type="time"] { margin: 0; min-width: 0; width: 110px; }
 .rsv-error { margin: 0; padding: 10px 18px; background: #fee2e2; color: #991b1b; font-weight: 600; }
 @media (max-width: 760px) {
