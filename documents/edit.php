@@ -342,6 +342,32 @@ include __DIR__ . '/_header.php';
         </form>
     <?php endif; ?>
 
+    <?php if ($isQuote): ?>
+        <?php
+        $slotLink = null;
+        if (!empty($doc['slot_id'])) {
+            $stmt = $conn->prepare('SELECT slot_id, slot_date, slot_time_start, slot_time_end, mechanic_id FROM calendar_slots WHERE slot_id = ?');
+            $sl = (int)$doc['slot_id'];
+            $stmt->bind_param('i', $sl);
+            $stmt->execute();
+            $slotLink = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+        }
+        ?>
+        <div class="docs-reserve-box">
+            <strong>Rezerwacja w kalendarzu:</strong>
+            <?php if ($slotLink): ?>
+                <a href="../table/reservation_details.php?slot_id=<?php echo (int)$slotLink['slot_id']; ?>">REQ<?php echo str_pad((string)(int)$slotLink['slot_id'], 7, '0', STR_PAD_LEFT); ?></a>
+                <span><?php echo $h($slotLink['slot_date']); ?>, <?php echo $h(substr($slotLink['slot_time_start'], 0, 5)); ?>–<?php echo $h(substr($slotLink['slot_time_end'], 0, 5)); ?></span>
+            <?php else: ?>
+                <span class="docs-muted">brak</span>
+            <?php endif; ?>
+            <?php if (!$locked): ?>
+                <button type="button" class="settings-btn" id="openReserve" data-replace="<?php echo $slotLink ? '1' : '0'; ?>"><?php echo $slotLink ? 'Zmień termin' : 'Znajdź termin i zarezerwuj'; ?></button>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+
     <form method="post" action="backend/send_email.php" class="docs-email-box" onsubmit="return confirm('Wysłać dokument e-mailem do klienta?');">
         <?php echo csrf_field(); ?>
         <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
@@ -375,5 +401,46 @@ include __DIR__ . '/_header.php';
 </div>
 <?php endif; ?>
 
+<?php if ($id > 0 && $isQuote && !$locked): ?>
+<div class="rsv-overlay" id="rsvOverlay" hidden>
+    <div class="rsv-modal" role="dialog" aria-modal="true" aria-labelledby="rsvTitle">
+        <div class="rsv-head">
+            <h2 id="rsvTitle">Wybierz termin rezerwacji</h2>
+            <button type="button" class="rsv-close" id="rsvClose" aria-label="Zamknij">×</button>
+        </div>
+        <div class="rsv-chips" id="rsvChips"></div>
+        <div class="rsv-body">
+            <div class="rsv-month">
+                <div class="rsv-month-nav">
+                    <button type="button" class="settings-btn" id="rsvPrev" aria-label="Poprzedni miesiąc">‹</button>
+                    <strong id="rsvMonthLabel"></strong>
+                    <button type="button" class="settings-btn" id="rsvNext" aria-label="Następny miesiąc">›</button>
+                </div>
+                <div class="rsv-dow"><span>Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span></div>
+                <div class="rsv-grid" id="rsvGrid"></div>
+                <div class="rsv-legend">
+                    <span><i class="rsv-dot rsv-free"></i> dużo wolnego</span>
+                    <span><i class="rsv-dot rsv-some"></i> mało</span>
+                    <span><i class="rsv-dot rsv-full"></i> brak</span>
+                </div>
+            </div>
+            <div class="rsv-day">
+                <div class="rsv-day-head" id="rsvDayHead">Wybierz dzień z kalendarza</div>
+                <div class="rsv-timeline" id="rsvTimeline"></div>
+                <p class="settings-hint" id="rsvHint" hidden>Zaznacz myszą (lub palcem) wolny przedział u wybranego mechanika, albo wpisz godziny poniżej.</p>
+            </div>
+        </div>
+        <form class="rsv-foot" id="rsvForm">
+            <div class="rsv-summary" id="rsvSummary">Nie wybrano terminu.</div>
+            <label>Od <input type="time" id="rsvStart" step="1800" required></label>
+            <label>Do <input type="time" id="rsvEnd" step="1800" required></label>
+            <button type="submit" class="settings-btn settings-btn-primary" id="rsvSubmit" disabled>Zarezerwuj</button>
+        </form>
+        <div class="rsv-error" id="rsvError" role="alert" hidden></div>
+    </div>
+</div>
+<script>window.RSV = {documentId: <?php echo (int)$id; ?>, csrf: <?php echo json_encode(csrf_token()); ?>};</script>
+<script src="reservation.js?v=<?php echo filemtime(__DIR__ . '/reservation.js'); ?>"></script>
+<?php endif; ?>
 <script src="documents.js?v=<?php echo filemtime(__DIR__ . '/documents.js'); ?>"></script>
 <?php include __DIR__ . '/_footer.php'; ?>

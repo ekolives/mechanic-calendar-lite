@@ -62,3 +62,70 @@
 .docs-disc-doc input { width: 80px; min-width: 0; margin: 0; text-align: right; }
 .docs-items .col-unit { width: 78px; }
 .docs-items .col-unit select { padding-left: 6px; padding-right: 2px; }
+
+/* ---- rezerwacja z wyceny: box na ekranie dokumentu ---- */
+.docs-reserve-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
+.docs-reserve-box .settings-btn { margin-left: auto; }
+.docs-muted { color: #64748b; }
+
+/* ---- okno wyboru terminu ---- */
+body.rsv-open { overflow: hidden; }
+.rsv-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.rsv-overlay[hidden] { display: none; }
+.rsv-modal { background: #fff; border-radius: 12px; width: 100%; max-width: 980px; max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 20px 50px rgba(0,0,0,.3); display: flex; flex-direction: column; }
+.rsv-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #e2e8f0; }
+.rsv-head h2 { margin: 0; font-size: 18px; }
+.rsv-close { width: 36px; height: 36px; min-width: 0; padding: 0; background: transparent; color: #334155; font-size: 26px; line-height: 1; border: 0; }
+.rsv-close:hover { background: #f1f5f9; }
+.rsv-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px 0; }
+.rsv-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #334155; font-weight: 600; font-size: 13px; cursor: pointer; }
+.rsv-chip:hover { background: #f1f5f9; }
+.rsv-chip.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+.rsv-chipdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; flex: none; border: 1px solid rgba(0,0,0,.15); }
+.rsv-body { display: grid; grid-template-columns: 300px 1fr; gap: 20px; padding: 14px 18px; align-items: start; }
+.rsv-month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; text-transform: capitalize; }
+.rsv-month-nav .settings-btn { min-height: 32px; padding: 2px 12px; font-size: 18px; }
+.rsv-dow, .rsv-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.rsv-dow span { text-align: center; font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; padding-bottom: 2px; }
+.rsv-cell { position: relative; min-height: 52px; padding: 4px; border: 2px solid transparent; border-radius: 8px; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; background: #f1f5f9; color: #0f172a; cursor: pointer; font: inherit; text-align: left; }
+.rsv-cell.rsv-empty { background: transparent; cursor: default; }
+.rsv-num { font-weight: 700; font-size: 14px; }
+.rsv-free-h { font-size: 10px; font-weight: 600; opacity: .85; }
+.rsv-cell.rsv-free { background: #dcfce7; }
+.rsv-cell.rsv-some { background: #fef3c7; }
+.rsv-cell.rsv-full { background: #fee2e2; color: #7f1d1d; }
+.rsv-cell.rsv-past { background: #f8fafc; color: #cbd5e1; cursor: not-allowed; }
+.rsv-cell:not(:disabled):hover { border-color: #64748b; }
+.rsv-cell.rsv-today { box-shadow: inset 0 0 0 2px #2563eb; }
+.rsv-cell.rsv-selected { border-color: #1e293b; }
+.rsv-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 12px; color: #475569; }
+.rsv-dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.rsv-dot.rsv-free { background: #dcfce7; border: 1px solid #86efac; }
+.rsv-dot.rsv-some { background: #fef3c7; border: 1px solid #fcd34d; }
+.rsv-dot.rsv-full { background: #fee2e2; border: 1px solid #fca5a5; }
+.rsv-loading { opacity: .5; pointer-events: none; }
+.rsv-day-head { font-weight: 700; font-size: 16px; margin-bottom: 10px; text-transform: capitalize; }
+.rsv-row { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 8px; margin-bottom: 6px; }
+.rsv-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rsv-track { position: relative; height: 40px; border-radius: 6px; background: #f1f5f9; overflow: hidden; touch-action: none; user-select: none; }
+.rsv-track-head { height: 18px; background: transparent; overflow: visible; }
+.rsv-hour { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; color: #64748b; }
+.rsv-hours .rsv-hour:first-child { transform: none; }
+.rsv-off { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(45deg, #e2e8f0, #e2e8f0 4px, #f1f5f9 4px, #f1f5f9 8px); }
+.rsv-slot { position: absolute; top: 3px; bottom: 3px; background: #bbf7d0; border-left: 1px solid #fff; cursor: crosshair; }
+.rsv-slot:hover { background: #86efac; }
+.rsv-busy { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; overflow: hidden; padding: 2px 6px; font-size: 11px; display: flex; align-items: center; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); pointer-events: none; }
+.rsv-busy-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rsv-sel { position: absolute; top: 0; bottom: 0; background: rgba(37, 99, 235, .85); border: 2px solid #1d4ed8; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; pointer-events: none; z-index: 2; }
+.rsv-sel-t { white-space: nowrap; }
+.rsv-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 18px; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+.rsv-summary { flex: 1 1 260px; font-weight: 600; }
+.rsv-foot label { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
+.rsv-foot input[type="time"] { margin: 0; min-width: 0; width: 110px; }
+.rsv-error { margin: 0; padding: 10px 18px; background: #fee2e2; color: #991b1b; font-weight: 600; }
+@media (max-width: 760px) {
+  .rsv-overlay { padding: 0; align-items: stretch; }
+  .rsv-modal { max-height: none; border-radius: 0; }
+  .rsv-body { grid-template-columns: 1fr; }
+  .rsv-row { grid-template-columns: 90px 1fr; }
+}
