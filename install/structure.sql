@@ -581,11 +581,18 @@ CREATE TABLE IF NOT EXISTS `schema_migrations` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE IF NOT EXISTS `app_meta` (
+  `name` varchar(50) NOT NULL,
+  `value` mediumtext DEFAULT NULL,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- Świeża instalacja ma już pełny schemat aktualnej wersji, więc migracje do niej włącznie są oznaczone jako wykonane.
 -- Przy każdej nowej migracji w migrations/ dopisz tu jej id.
 INSERT IGNORE INTO `schema_migrations` (`id`, `applied_by`) VALUES
 ('0001_documents_module_and_missing_columns', 'install'),
-('0002_documents_net_vat_gross', 'install');
+('0002_documents_net_vat_gross', 'install'),
+('0003_app_meta_installation_id', 'install');
 
 COMMIT;
 

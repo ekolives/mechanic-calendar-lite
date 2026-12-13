@@ -6,3 +6,7 @@ docker-compose.yml
 .dockerignore
 ideas
 .DS_Store
+
+# Narzędzia właściciela (klucze podpisu licencji) - nigdy do repozytorium
+tools/
+backups/
