@@ -19,10 +19,11 @@
 .docs-items th { text-align: left; font-size: 12px; text-transform: uppercase; color: #475569; padding: 6px 6px; }
 .docs-items td { padding: 4px 4px; vertical-align: top; }
 .docs-items input, .docs-items select { width: 100%; min-width: 0; box-sizing: border-box; height: 40px; margin: 0; padding: 6px 10px; } /* min-width: 0 przesłania globalne select { min-width: 200px } */
-.docs-items .col-kind { width: 120px; }   /* kolumna opisu nie ma szerokości - dostaje całą resztę */
-.docs-items .col-qty { width: 76px; }
+.docs-items .col-kind { width: 88px; }   /* kolumna opisu nie ma szerokości - dostaje całą resztę */
+.docs-items .col-kind select { padding-left: 6px; padding-right: 2px; }
+.docs-items .col-qty { width: 61px; }
 .docs-items .col-price { width: 118px; }
-.docs-items .col-vat { width: 59px; }
+.docs-items .col-vat { width: 48px; }
 .docs-items .col-vat select { padding-left: 6px; padding-right: 2px; }
 .docs-items .col-sum { width: 70px; text-align: right; padding-top: 12px; white-space: nowrap; }
 .docs-items .col-del { width: 48px; }
@@ -56,11 +57,11 @@
 .docs-email-box .settings-btn { margin: 0; white-space: nowrap; }
 .docs-bottom-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .docs-bottom-row form { margin: 0; flex-direction: row; }
-.docs-items .col-disc { width: 70px; }
+.docs-items .col-disc { width: 57px; }
 .docs-disc-doc { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-bottom: 6px; }
 .docs-disc-doc label { margin: 0; }
 .docs-disc-doc input { width: 80px; min-width: 0; margin: 0; text-align: right; }
-.docs-items .col-unit { width: 78px; }
+.docs-items .col-unit { width: 63px; }
 .docs-items .col-unit select { padding-left: 6px; padding-right: 2px; }
 
 /* ---- rezerwacja z wyceny: box na ekranie dokumentu ---- */
@@ -139,3 +140,21 @@ body.rsv-open { overflow: hidden; }
 .docs-items .col-gross { width: 108px; }
 .docs-items .col-price { width: 108px; }
 .docs-items input.docs-calc { background: #f1f5f9; color: #64748b; cursor: not-allowed; }
+.settings-btn-lock { border: 2px solid #f97316; }
+.settings-btn-lock:hover { background: #fff7ed; }
+
+/* zakładki pod tabelą pozycji */
+.docs-tabs { padding: 0; overflow: hidden; }
+.docs-tablist { display: flex; gap: 4px; padding: 10px 14px 0; border-bottom: 1px solid #cbd5e1; background: #f8fafc; flex-wrap: wrap; }
+.docs-tab { margin: 0; padding: 10px 18px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; background: transparent; color: #475569; font-weight: 700; cursor: pointer; position: relative; top: 1px; }
+.docs-tab:hover { background: #eef2f7; }
+.docs-tab.is-active { background: #fff; color: #0f172a; border-color: #cbd5e1; border-bottom: 1px solid #fff; }
+.docs-tabpanel { padding: 16px 18px; }
+.docs-tabpanel .docs-email-box, .docs-tabpanel .docs-decision-box { margin: 0 0 12px; }
+.docs-tab-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.docs-tab-actions form { margin: 0; flex-direction: row; }
+.docs-tab-actions .settings-btn { margin: 0; }
+.docs-delete-form { margin: 0; flex-direction: row; }
+.docs-main-actions { margin-top: 14px; }
+.docs-tabpanel .docs-reserve-box { margin: 0; }
+.docs-lastmail { font-size: 14px; color: #334155; }

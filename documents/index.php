@@ -5,7 +5,7 @@ $q = trim((string)($_GET['q'] ?? ''));
 $type = (int)($_GET['type'] ?? 0);
 $decision = (string)($_GET['decision'] ?? '');
 $page = max(1, (int)($_GET['page'] ?? 1));
-$perPage = 50;
+$perPage = 20;
 
 $where = [];
 $types = '';

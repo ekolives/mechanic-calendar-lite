@@ -291,11 +291,89 @@ include __DIR__ . '/_header.php';
         </div>
     </section>
 
-    <section class="settings-card">
-        <div class="settings-field settings-field-wide">
-            <label for="notes">Uwagi (drukowane na dokumencie)</label>
-            <textarea id="notes" name="notes" rows="3"><?php echo $h($doc['notes']); ?></textarea>
+    </fieldset>
+</form>
+
+<?php
+// pole Uwag należy do formularza zapisu (docForm) nawet, gdy stoi poza nim w zakładce
+ob_start();
+?>
+<div class="settings-field settings-field-wide">
+    <label for="notes">Uwagi (drukowane na dokumencie)</label>
+    <textarea id="notes" name="notes" form="docForm" rows="3" <?php echo $locked ? 'disabled' : ''; ?>><?php echo $h($doc['notes']); ?></textarea>
+</div>
+<?php $notesField = ob_get_clean(); ?>
+
+<?php if ($id > 0): ?>
+<?php
+// ostatnia wysyłka e-mailem (wpis w audycie: "NUMER -> adres"; sukces albo błąd)
+$lastMail = null;
+$mailPrefix = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string)$doc['number']) . ' -> %';
+$stmt = $conn->prepare("SELECT sys_submiter, sys_createdate, process, value FROM audit WHERE process IN ('dokument_email', 'dokument_email_blad') AND value LIKE ? ORDER BY sys_id DESC LIMIT 1");
+$stmt->bind_param('s', $mailPrefix);
+$stmt->execute();
+$lastMail = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+?>
+<?php
+$slotLink = null;
+if ($isQuote && !empty($doc['slot_id'])) {
+    $stmt = $conn->prepare('SELECT slot_id, slot_date, slot_time_start, slot_time_end, mechanic_id FROM calendar_slots WHERE slot_id = ?');
+    $sl = (int)$doc['slot_id'];
+    $stmt->bind_param('i', $sl);
+    $stmt->execute();
+    $slotLink = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+}
+?>
+<section class="settings-card docs-tabs" id="docsTabs">
+    <div class="docs-tablist" role="tablist">
+        <button type="button" class="docs-tab" role="tab" data-tab="mail">Wysyłka e-mail</button>
+        <?php if ($isQuote): ?><button type="button" class="docs-tab" role="tab" data-tab="reserve">Rezerwacja w kalendarzu</button><?php endif; ?>
+        <button type="button" class="docs-tab" role="tab" data-tab="notes">Uwagi i akcje</button>
+        <button type="button" class="docs-tab" role="tab" data-tab="decision">Decyzja i usuwanie</button>
+    </div>
+
+    <div class="docs-tabpanel" role="tabpanel" data-panel="mail" hidden>
+        <form method="post" action="backend/send_email.php" class="docs-email-box" onsubmit="return confirm('Wysłać dokument e-mailem do klienta?');">
+            <?php echo csrf_field(); ?>
+            <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+            <label for="to_email">Wyślij klientowi e-mailem:</label>
+            <input id="to_email" type="email" name="to_email" value="<?php echo $h($doc['email'] ?? ''); ?>" maxlength="255" placeholder="adres e-mail klienta">
+            <button type="submit" class="settings-btn">Wyślij e-mailem</button>
+        </form>
+        <div class="docs-lastmail">
+            <?php if ($lastMail): ?>
+                <?php $mailTo = (string)substr((string)$lastMail['value'], strlen((string)$doc['number']) + 4); ?>
+                Ostatnia wysyłka: <strong><?php echo $h($lastMail['sys_createdate']); ?></strong>,
+                wysłał(a): <strong><?php echo $h($lastMail['sys_submiter']); ?></strong>,
+                do: <strong><?php echo $h($mailTo); ?></strong>
+                <?php if ($lastMail['process'] === 'dokument_email_blad'): ?><span class="docs-badge docs-badge-expired">nieudana</span><?php endif; ?>
+            <?php else: ?>
+                <span class="docs-muted">Ten dokument nie był jeszcze wysyłany e-mailem.</span>
+            <?php endif; ?>
         </div>
+    </div>
+
+    <?php if ($isQuote): ?>
+    <div class="docs-tabpanel" role="tabpanel" data-panel="reserve" hidden>
+        <div class="docs-reserve-box">
+            <strong>Rezerwacja w kalendarzu:</strong>
+            <?php if ($slotLink): ?>
+                <a href="../table/reservation_details.php?slot_id=<?php echo (int)$slotLink['slot_id']; ?>">REQ<?php echo str_pad((string)(int)$slotLink['slot_id'], 7, '0', STR_PAD_LEFT); ?></a>
+                <span><?php echo $h($slotLink['slot_date']); ?>, <?php echo $h(substr($slotLink['slot_time_start'], 0, 5)); ?>–<?php echo $h(substr($slotLink['slot_time_end'], 0, 5)); ?></span>
+            <?php else: ?>
+                <span class="docs-muted">brak</span>
+            <?php endif; ?>
+            <?php if (!$locked): ?>
+                <button type="button" class="settings-btn" id="openReserve" data-replace="<?php echo $slotLink ? '1' : '0'; ?>"><?php echo $slotLink ? 'Zmień termin' : 'Znajdź termin i zarezerwuj'; ?></button>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <div class="docs-tabpanel" role="tabpanel" data-panel="notes" hidden>
+        <?php echo $notesField; ?>
 
         <?php if ($related || $reservations || $derived): ?>
             <div class="docs-related">
@@ -317,95 +395,81 @@ include __DIR__ . '/_header.php';
             </div>
         <?php endif; ?>
 
-        <div class="settings-form-actions settings-form-actions-split">
-            <a href="index.php" class="settings-btn">Powrót do listy</a>
-            <div class="settings-form-actions-group">
-                <?php if ($id > 0): ?>
-                    <a href="print.php?id=<?php echo (int)$id; ?>" target="_blank" rel="noopener" class="settings-btn">Drukuj</a>
-                    <?php if ($isQuote): ?>
-                        <a href="edit.php?type=<?php echo DOC_TYPE_WORK_DONE; ?>&amp;from=<?php echo (int)$id; ?>" class="settings-btn"<?php echo $derived ? ' onclick="return confirm(\'Z tej wyceny powstały już wykonane prace. Utworzyć kolejną kopię?\');"' : ''; ?>>Przekształć w wykonane prace</a>
-                    <?php endif; ?>
-                <?php endif; ?>
-                <?php if (!$locked): ?><button type="submit" class="settings-btn settings-btn-primary">Zapisz</button><?php endif; ?>
-            </div>
-        </div>
-    </section>
-    </fieldset>
-</form>
-
-<?php if ($id > 0): ?>
-<div class="docs-bottom">
-    <?php if ($isQuote && !$locked): ?>
-        <form method="post" action="backend/set_decision.php" class="docs-decision-box">
-            <?php echo csrf_field(); ?>
-            <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
-            <label for="decision">Decyzja klienta:</label>
-            <select id="decision" name="decision">
-                <?php foreach (DOC_DECISIONS as $d): ?>
-                    <option value="<?php echo $d; ?>" <?php echo ($doc['decision'] ?? 'pending') === $d ? 'selected' : ''; ?>><?php echo $h(doc_decision_label($d)); ?></option>
-                <?php endforeach; ?>
-            </select>
-            <?php if (($doc['decision'] ?? 'pending') === DOC_DECISION_PENDING && $doc['valid_until'] && $doc['valid_until'] < $today): ?><span class="docs-badge docs-badge-expired">wygasła (po terminie ważności)</span><?php endif; ?>
-            <button type="submit" class="settings-btn">Zapisz decyzję</button>
-        </form>
-    <?php endif; ?>
-
-    <?php if ($isQuote): ?>
-        <?php
-        $slotLink = null;
-        if (!empty($doc['slot_id'])) {
-            $stmt = $conn->prepare('SELECT slot_id, slot_date, slot_time_start, slot_time_end, mechanic_id FROM calendar_slots WHERE slot_id = ?');
-            $sl = (int)$doc['slot_id'];
-            $stmt->bind_param('i', $sl);
-            $stmt->execute();
-            $slotLink = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
-        }
-        ?>
-        <div class="docs-reserve-box">
-            <strong>Rezerwacja w kalendarzu:</strong>
-            <?php if ($slotLink): ?>
-                <a href="../table/reservation_details.php?slot_id=<?php echo (int)$slotLink['slot_id']; ?>">REQ<?php echo str_pad((string)(int)$slotLink['slot_id'], 7, '0', STR_PAD_LEFT); ?></a>
-                <span><?php echo $h($slotLink['slot_date']); ?>, <?php echo $h(substr($slotLink['slot_time_start'], 0, 5)); ?>–<?php echo $h(substr($slotLink['slot_time_end'], 0, 5)); ?></span>
-            <?php else: ?>
-                <span class="docs-muted">brak</span>
+        <div class="docs-tab-actions">
+            <a href="print.php?id=<?php echo (int)$id; ?>" target="_blank" rel="noopener" class="settings-btn">Drukuj</a>
+            <?php if ($isQuote): ?>
+                <a href="edit.php?type=<?php echo DOC_TYPE_WORK_DONE; ?>&amp;from=<?php echo (int)$id; ?>" class="settings-btn"<?php echo $derived ? ' onclick="return confirm(\'Z tej wyceny powstały już wykonane prace. Utworzyć kolejną kopię?\');"' : ''; ?>>Przekształć w wykonane prace</a>
             <?php endif; ?>
-            <?php if (!$locked): ?>
-                <button type="button" class="settings-btn" id="openReserve" data-replace="<?php echo $slotLink ? '1' : '0'; ?>"><?php echo $slotLink ? 'Zmień termin' : 'Znajdź termin i zarezerwuj'; ?></button>
+            <?php if ($isAdmin): ?>
+                <form method="post" action="backend/set_status.php" onsubmit="return confirm('Zmienić status dokumentu?');">
+                    <?php echo csrf_field(); ?>
+                    <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+                    <input type="hidden" name="status" value="<?php echo $locked ? DOC_STATUS_DRAFT : DOC_STATUS_FINAL; ?>">
+                    <button type="submit" class="settings-btn settings-btn-lock"><?php echo $locked ? 'Odblokuj edycję' : 'Zablokuj edycję'; ?></button>
+                </form>
             <?php endif; ?>
         </div>
-    <?php endif; ?>
+    </div>
 
-    <form method="post" action="backend/send_email.php" class="docs-email-box" onsubmit="return confirm('Wysłać dokument e-mailem do klienta?');">
-        <?php echo csrf_field(); ?>
-        <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
-        <label for="to_email">Wyślij klientowi e-mailem:</label>
-        <input id="to_email" type="email" name="to_email" value="<?php echo $h($doc['email'] ?? ''); ?>" maxlength="255" placeholder="adres e-mail klienta">
-        <button type="submit" class="settings-btn">Wyślij e-mailem</button>
-    </form>
-
-    <div class="docs-bottom-row">
-        <?php if ($isAdmin): ?>
-        <form method="post" action="backend/set_status.php" onsubmit="return confirm('Zmienić status dokumentu?');">
-            <?php echo csrf_field(); ?>
-            <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
-            <?php if ($locked): ?>
-                <input type="hidden" name="status" value="<?php echo DOC_STATUS_DRAFT; ?>">
-                <button type="submit" class="settings-btn">Odblokuj edycję</button>
-            <?php else: ?>
-                <input type="hidden" name="status" value="<?php echo DOC_STATUS_FINAL; ?>">
-                <button type="submit" class="settings-btn">Zablokuj edycję</button>
-            <?php endif; ?>
-        </form>
-        <?php else: ?><span></span><?php endif; ?>
+    <div class="docs-tabpanel" role="tabpanel" data-panel="decision" hidden>
+        <?php if ($isQuote && !$locked): ?>
+            <form method="post" action="backend/set_decision.php" class="docs-decision-box">
+                <?php echo csrf_field(); ?>
+                <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
+                <label for="decision">Decyzja klienta:</label>
+                <select id="decision" name="decision">
+                    <?php foreach (DOC_DECISIONS as $d): ?>
+                        <option value="<?php echo $d; ?>" <?php echo ($doc['decision'] ?? 'pending') === $d ? 'selected' : ''; ?>><?php echo $h(doc_decision_label($d)); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <?php if (($doc['decision'] ?? 'pending') === DOC_DECISION_PENDING && $doc['valid_until'] && $doc['valid_until'] < $today): ?><span class="docs-badge docs-badge-expired">wygasła (po terminie ważności)</span><?php endif; ?>
+                <button type="submit" class="settings-btn">Zapisz decyzję</button>
+            </form>
+        <?php endif; ?>
         <?php if (!$locked): ?>
-            <form method="post" action="backend/delete_document.php" onsubmit="return confirm('Usunąć ten dokument? Tej operacji nie można cofnąć.');">
+            <form method="post" action="backend/delete_document.php" class="docs-delete-form" onsubmit="return confirm('Usunąć ten dokument? Tej operacji nie można cofnąć.');">
                 <?php echo csrf_field(); ?>
                 <input type="hidden" name="document_id" value="<?php echo (int)$id; ?>">
                 <button type="submit" class="settings-btn settings-btn-danger">Skasuj</button>
             </form>
+        <?php elseif (!$isQuote): ?>
+            <p class="docs-muted">Brak dostępnych akcji (dokument jest zablokowany).</p>
         <?php endif; ?>
+        <?php if ($locked && $isQuote): ?><p class="docs-muted">Dokument jest zablokowany – decyzji i usunięcia nie można zmienić.</p><?php endif; ?>
     </div>
+</section>
+<?php else: ?>
+<section class="settings-card"><?php echo $notesField; ?></section>
+<?php endif; ?>
+
+<div class="settings-form-actions settings-form-actions-split docs-main-actions">
+    <a href="index.php" class="settings-btn">Powrót do listy</a>
+    <div class="settings-form-actions-group">
+        <?php if (!$locked): ?><button type="submit" form="docForm" class="settings-btn settings-btn-primary">Zapisz</button><?php endif; ?>
+    </div>
+</div>
+
+<script>
+(function () {
+    var box = document.getElementById('docsTabs');
+    if (!box) { return; }
+    var tabs = box.querySelectorAll('.docs-tab'), panels = box.querySelectorAll('.docs-tabpanel');
+    function show(name) {
+        tabs.forEach(function (t) { var on = t.dataset.tab === name; t.classList.toggle('is-active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        panels.forEach(function (p) { p.hidden = p.dataset.panel !== name; });
+        try { sessionStorage.setItem('docsTab', name); } catch (e) {}
+    }
+    tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.tab); }); });
+    var saved = 'mail';
+    try { saved = sessionStorage.getItem('docsTab') || 'mail'; } catch (e) {}
+    show(box.querySelector('[data-tab="' + saved + '"]') ? saved : 'mail');
+})();
+</script>
+
+<?php if ($id > 0): ?>
+<div class="details-meta">
+    <div>Utworzono: <strong><?php echo $h($doc['sys_createdate'] ?? ''); ?></strong> przez <strong><?php echo $h($doc['sys_submiter'] ?? '-'); ?></strong></div>
+    <div>Ostatnia aktualizacja: <strong><?php echo $h($doc['sys_updatedate'] ?? ''); ?></strong> przez <strong><?php echo $h($doc['sys_updatedby'] ?? '-'); ?></strong></div>
 </div>
 <?php endif; ?>
 
