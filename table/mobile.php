@@ -200,6 +200,17 @@ function mobile_weekday_name(DateTimeInterface $date): string
             <h1><?php echo mobile_h($lang_WebTitle); ?></h1>
         </div>
 
+        <?php
+        require_once __DIR__ . '/../sys-backend/requests_lib.php';
+        if (rq_enabled($conn) && rq_user_can_access($conn, (int)$userId, (int)$user_system_permissions)):
+            $rqBadge = rq_badge_count($conn);
+        ?>
+            <a href="request_list.php" class="mobile-logout-button mobile-requests-button" aria-label="Zgłoszenia od klientów<?php echo $rqBadge > 0 ? ', do obsługi: ' . $rqBadge : ''; ?>">
+                <img src="../sys-backend/requests.svg" alt="Zgłoszenia" height="27" width="27">
+                <?php if ($rqBadge > 0): ?><span class="toolbar-badge"><?php echo $rqBadge > 99 ? '99+' : (int)$rqBadge; ?></span><?php endif; ?>
+            </a>
+        <?php endif; ?>
+
         <a href="../sys-backend/logout.php" class="mobile-logout-button" aria-label="Logout">
             <img src="../sys-backend/logout.png" alt="Wyloguj" height="27" width="27">
         </a>

@@ -386,7 +386,8 @@ CREATE TABLE `users` (
   `user_password` char(64) NOT NULL,
   `user_permissions` int(11) NOT NULL,
   `user_email` varchar(255) DEFAULT NULL,
-  `docs_access` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'dostęp do wycen i wykonanych prac (administrator ma zawsze)'
+  `docs_access` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'dostęp do wycen i wykonanych prac (administrator ma zawsze)',
+  `requests_access` tinyint(1) NOT NULL DEFAULT 0 COMMENT 'dostęp do zgłoszeń od klientów (administrator ma zawsze)'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_bin;
 
 --
@@ -587,6 +588,63 @@ CREATE TABLE IF NOT EXISTS `document_settings` (
   PRIMARY KEY (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE IF NOT EXISTS `requests` (
+  `request_id` int(11) NOT NULL AUTO_INCREMENT COMMENT 'numer wyświetlany jako ZGL + 5 cyfr',
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `phone` varchar(30) NOT NULL DEFAULT '',
+  `phone_norm` varchar(30) NOT NULL DEFAULT '',
+  `email` varchar(150) NOT NULL DEFAULT '',
+  `vin` varchar(30) NOT NULL DEFAULT '',
+  `vin_norm` varchar(30) NOT NULL DEFAULT '',
+  `plate` varchar(20) NOT NULL DEFAULT '',
+  `odometer` int(11) DEFAULT NULL,
+  `drivable` tinyint(1) DEFAULT NULL COMMENT '1 = na chodzie, 0 = nie, NULL = nie wiem',
+  `preferred_time` varchar(100) NOT NULL DEFAULT '',
+  `description` text DEFAULT NULL,
+  `status` varchar(10) NOT NULL DEFAULT 'new' COMMENT 'new / planned / rejected',
+  `slot_id` int(11) DEFAULT NULL COMMENT 'rezerwacja utworzona ze zgłoszenia',
+  `ip_hash` char(64) NOT NULL DEFAULT '',
+  `handled_by` varchar(255) NOT NULL DEFAULT '',
+  `handled_at` datetime DEFAULT NULL,
+  `callback_at` datetime DEFAULT NULL COMMENT 'termin następnego kontaktu z klientem',
+  PRIMARY KEY (`request_id`),
+  KEY `status` (`status`),
+  KEY `created_at` (`created_at`),
+  KEY `vin_norm` (`vin_norm`),
+  KEY `phone_norm` (`phone_norm`),
+  KEY `ip_created` (`ip_hash`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `request_notes` (
+  `note_id` int(11) NOT NULL AUTO_INCREMENT,
+  `request_id` int(11) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  `author` varchar(255) NOT NULL DEFAULT '',
+  `kind` varchar(15) NOT NULL DEFAULT 'note' COMMENT 'note / called / no_answer / callback / status / reservation',
+  `body` text DEFAULT NULL,
+  PRIMARY KEY (`note_id`),
+  KEY `request_id` (`request_id`, `created_at`),
+  CONSTRAINT `request_notes_req` FOREIGN KEY (`request_id`) REFERENCES `requests` (`request_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `request_throttle` (
+  `throttle_id` int(11) NOT NULL AUTO_INCREMENT,
+  `ip_hash` char(64) NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`throttle_id`),
+  KEY `ip_created` (`ip_hash`, `created_at`),
+  KEY `created_at` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `request_settings` (
+  `name` varchar(50) NOT NULL,
+  `value` mediumtext DEFAULT NULL,
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+INSERT IGNORE INTO `request_settings` (`name`, `value`) VALUES ('requests_enabled', '0');
+
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `id` varchar(100) NOT NULL,
   `applied_at` datetime NOT NULL DEFAULT current_timestamp(),
@@ -614,7 +672,9 @@ INSERT IGNORE INTO `schema_migrations` (`id`, `applied_by`) VALUES
 ('0009_documents_item_unit', 'install'),
 ('0010_documents_customer_address', 'install'),
 ('0011_users_docs_access', 'install'),
-('0012_documents_price_mode', 'install');
+('0012_documents_price_mode', 'install'),
+('0013_requests_module', 'install'),
+('0014_requests_handling', 'install');
 
 COMMIT;
 

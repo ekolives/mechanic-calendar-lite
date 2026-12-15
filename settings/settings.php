@@ -221,4 +221,55 @@ if (isset($_GET['date']) && is_string($_GET['date'])) {
     </script>
 </section>
 
+<?php
+// ---------- Zgłoszenia od klientów (dodatek requests/ na osobnej subdomenie) ----------
+require_once __DIR__ . '/../sys-backend/requests_lib.php';
+$rqTablesOk = mig_table_exists($conn, 'request_settings');
+$rqEnabled = $rqTablesOk && rq_setting($conn, 'requests_enabled', '0') === '1';
+$rqPhone = $rqTablesOk ? rq_setting($conn, 'company_phone', '') : '';
+$rqName = $rqTablesOk ? rq_setting($conn, 'company_name', '') : '';
+$rqDays = $rqTablesOk ? (int)rq_setting($conn, 'retention_days', '90') : 90;
+?>
+<section class="settings-card">
+    <div class="settings-card-head">
+        <h2>Zgłoszenia od klientów</h2>
+        <p>Dodatek: publiczny formularz zgłoszenia naprawy na osobnej subdomenie. Zgłoszenia pojawiają się w kalendarzu (ikona w pasku narzędzi), skąd można je obsłużyć i zamienić w rezerwację. Dodatek instaluje się osobno, pobrany z katalogu <code>requests/</code> w repozytorium GitHub; opis instalacji jest w pliku <code>requests/README.md</code>.</p>
+    </div>
+
+    <?php if (!$rqTablesOk): ?>
+        <div class="settings-alert settings-alert-error" role="alert">Brak tabel modułu zgłoszeń. Wykonaj aktualizację bazy (zakładka Aktualizacje).</div>
+    <?php else: ?>
+        <form method="post" action="backend/update_requests.php" class="settings-form">
+            <?php echo csrf_field(); ?>
+            <div class="settings-grid">
+                <div class="settings-field">
+                    <label for="requests_enabled">Moduł zgłoszeń</label>
+                    <select id="requests_enabled" name="requests_enabled">
+                        <option value="0" <?php echo !$rqEnabled ? 'selected' : ''; ?>>Wyłączony</option>
+                        <option value="1" <?php echo $rqEnabled ? 'selected' : ''; ?>>Włączony</option>
+                    </select>
+                    <p class="settings-hint">Wyłączony: brak ikony w kalendarzu, a formularz publiczny pokazuje „chwilowo niedostępny” i nie przyjmuje zgłoszeń.</p>
+                </div>
+                <div class="settings-field">
+                    <label for="company_phone">Telefon firmy (na ekranie potwierdzenia)</label>
+                    <input id="company_phone" type="text" name="company_phone" maxlength="40" value="<?php echo htmlspecialchars($rqPhone, ENT_QUOTES, 'UTF-8'); ?>" placeholder="np. 600 100 200">
+                </div>
+                <div class="settings-field">
+                    <label for="company_name">Nazwa firmy (na ekranie potwierdzenia, opcjonalnie)</label>
+                    <input id="company_name" type="text" name="company_name" maxlength="100" value="<?php echo htmlspecialchars($rqName, ENT_QUOTES, 'UTF-8'); ?>">
+                </div>
+                <div class="settings-field">
+                    <label for="retention_days">Odrzucone zgłoszenia usuwaj po (dni, 0 = nie usuwaj)</label>
+                    <input id="retention_days" type="number" name="retention_days" min="0" max="3650" value="<?php echo (int)$rqDays; ?>">
+                </div>
+            </div>
+            <div class="settings-actions">
+                <button type="submit" class="settings-btn settings-btn-primary">Zapisz</button>
+                <?php if ($rqEnabled): ?><a href="../table/request_list.php" class="settings-btn">Lista zgłoszeń</a><?php endif; ?>
+            </div>
+            <p class="settings-hint">Dostęp do zgłoszeń dla pracowników nadajesz w profilu użytkownika (zakładka Użytkownicy). Administrator ma dostęp zawsze.</p>
+        </form>
+    <?php endif; ?>
+</section>
+
 </div>

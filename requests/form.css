@@ -1,0 +1,73 @@
+/* Formularz zgłoszeń: samodzielny styl (dodatek nie ładuje newstyle.css kalendarza). Układ od telefonu w górę. */
+* { box-sizing: border-box; }
+body { font: 16px/1.5 Arial, Helvetica, sans-serif; color: #111; background: #f3f4f6; margin: 0; }
+main { max-width: 640px; margin: 0 auto; padding: 22px 16px 48px; background: #fff; min-height: 100vh; }
+h1 { font-size: 26px; margin: 0 0 4px; }
+.sub { color: #555; margin: 0 0 14px; }
+.lead { color: #333; margin: 8px 0 18px; }
+
+form { display: block; }
+label { display: block; margin: 14px 0 4px; font-weight: 600; }
+.opt { font-weight: 400; color: #666; }
+input[type=text], input[type=tel], input[type=email], textarea {
+    display: block; width: 100%; padding: 11px 12px; font: inherit; color: inherit;
+    border: 1px solid #b8bec7; border-radius: 6px; background: #fff;
+}
+input:focus, textarea:focus, .chip:focus, .btn:focus { outline: 3px solid #9cc2ff; outline-offset: 1px; }
+textarea { resize: vertical; min-height: 130px; }
+.hint { color: #555; font-size: 14px; margin-top: 4px; }
+.warn { margin-top: 6px; padding: 8px 10px; background: #fff6dd; border: 1px solid #e6c85c; border-radius: 6px; font-size: 14px; }
+.warn[hidden] { display: none; }
+
+.row { display: flex; flex-direction: row; gap: 12px; flex-wrap: wrap; }
+.row > div { flex: 1 1 220px; min-width: 0; }
+
+fieldset { border: 0; padding: 0; margin: 14px 0 0; }
+legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+label.radio { display: inline-block; margin: 4px 18px 4px 0; font-weight: 400; }
+label.radio input { margin-right: 6px; }
+
+.chips { display: none; flex-direction: row; flex-wrap: wrap; gap: 8px; margin: 2px 0 8px; }
+.js .chips { display: flex; }
+.chip { font: inherit; font-size: 14px; padding: 7px 12px; border: 1px solid #b8bec7; border-radius: 999px; background: #f3f4f6; color: #111; cursor: pointer; }
+.chip:hover { background: #e4e8ee; }
+
+.btn { display: inline-block; font: inherit; font-weight: 600; padding: 12px 20px; border: 1px solid #1f4fbf; border-radius: 6px; background: #1f4fbf; color: #fff; text-decoration: none; cursor: pointer; }
+.btn:hover { background: #173f9c; }
+.btn-light { background: #fff; color: #1f4fbf; }
+.btn-light:hover { background: #eef3ff; }
+.btn-main { width: 100%; margin-top: 22px; padding: 14px; font-size: 18px; }
+
+.errors { margin: 0 0 16px; padding: 10px 14px; background: #fdecec; border: 1px solid #e08a8a; border-radius: 6px; color: #7a1010; }
+.errors ul { margin: 0; padding-left: 18px; }
+
+.rodo { color: #666; font-size: 13px; margin-top: 18px; }
+
+/* pole-pułapka dla botów: poza ekranem, a nie display:none (część botów omija ukryte pola) */
+.hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+
+/* ekran potwierdzenia */
+.ticket { margin: 18px 0; padding: 22px 16px; text-align: center; border: 3px solid #1f4fbf; border-radius: 10px; background: #eef3ff; }
+.ticket-label { font-size: 16px; color: #333; }
+.ticket-number { font-size: 46px; font-weight: 700; letter-spacing: 2px; margin-top: 4px; color: #0e2f78; }
+.summary { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 15px; }
+.summary th, .summary td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid #ddd; }
+.summary th { width: 38%; color: #555; font-weight: 600; }
+.actions { margin-top: 22px; }
+.print-head { display: none; }
+
+@media (max-width: 480px) {
+    .ticket-number { font-size: 36px; }
+    .btn-main { font-size: 17px; }
+    .actions .btn { display: block; width: 100%; margin-bottom: 10px; text-align: center; }
+}
+
+@media print {
+    body { background: #fff; }
+    main { max-width: none; padding: 0; min-height: 0; }
+    .screen-only { display: none !important; }
+    .print-head { display: block; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px solid #000; }
+    .print-head .company { font-size: 20px; font-weight: 700; }
+    .ticket { border-color: #000; background: #fff; }
+    .ticket-number { color: #000; }
+}

@@ -1,0 +1,50 @@
+/* Zgłoszenia od klientów: uzupełnienie stylów settings-* i docs-* */
+.rq-overdue-text { color: #b91c1c; font-weight: 700; }
+.rq-row-overdue td { background: #fef2f2 !important; }
+.rq-table .rq-desc { max-width: 320px; }
+.rq-head h2 { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.rq-data { display: block; }
+.rq-line { display: flex; flex-direction: row; gap: 14px; padding: 7px 0; border-bottom: 1px solid #e2e8f0; }
+.rq-k { flex: 0 0 160px; color: #64748b; font-weight: 600; }
+.rq-v { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rq-seen { margin-top: 14px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
+
+/* globalnie: form { flex-direction: column }, label ma margines, select { min-width: 200px } - tu wszystko jawnie */
+.rq-form { display: flex; flex-direction: column; gap: 10px; }
+.rq-kinds { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.rq-kind { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; cursor: pointer; }
+.rq-kind:has(input:checked) { border-color: #1d4ed8; background: #eff6ff; font-weight: 700; }
+.rq-callback input[type="datetime-local"] { max-width: 260px; }
+.rq-quick { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.rq-submit { display: flex; flex-direction: row; }
+
+.rq-status-row { display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; margin-top: 18px; padding-top: 14px; border-top: 1px solid #e2e8f0; }
+.rq-inline { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.rq-inline label { margin: 0; font-weight: 700; }
+.rq-inline select { min-width: 0; width: auto; margin: 0; }
+.rq-inline input[type="text"] { margin: 0; min-width: 0; width: 220px; }
+.rq-inline .settings-btn { margin: 0; white-space: nowrap; }
+.rq-danger { color: #991b1b; border-color: #fca5a5; }
+
+.rq-log { list-style: none; margin: 0; padding: 0; }
+.rq-log li { padding: 10px 0; border-bottom: 1px solid #e2e8f0; }
+.rq-log-head { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.rq-log-body { margin-top: 4px; overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+    .rq-line { flex-direction: column; gap: 0; }
+    .rq-k { flex: none; font-size: 13px; }
+    .rq-kinds { flex-direction: column; }
+    .rq-callback input[type="datetime-local"] { max-width: none; width: 100%; }
+    .rq-inline { flex-direction: column; align-items: stretch; width: 100%; }
+    .rq-inline input[type="text"], .rq-inline select { width: 100%; }
+    .rq-status-row { align-items: stretch; }
+    /* tabela listy jako karty */
+    .rq-table thead { display: none; }
+    .rq-table tr { display: block; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; }
+    .rq-table td { display: flex; flex-direction: row; justify-content: space-between; gap: 10px; border: 0 !important; padding: 4px 0 !important; text-align: right; }
+    .rq-table td::before { content: attr(data-label); color: #64748b; font-weight: 600; text-align: left; flex: 0 0 90px; }
+    .rq-table td.settings-actions::before { content: none; }
+    .rq-table .rq-desc { max-width: none; }
+}

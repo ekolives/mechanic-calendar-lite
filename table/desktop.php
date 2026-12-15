@@ -303,6 +303,20 @@ $stmt->close();
                         </a>
                     <?php endif; ?>
                     <?php
+                    // zgłoszenia od klientów: ikona tylko dla uprawnionych i gdy moduł jest włączony; licznik = nowe + zaległe do oddzwonienia
+                    require_once __DIR__ . '/../sys-backend/requests_lib.php';
+                    if (rq_enabled($conn) && rq_user_can_access($conn, (int)$userId, (int)$user_system_permissions)):
+                        $rqBadge = rq_badge_count($conn);
+                    ?>
+                        <a href="request_list.php"
+                            class="toolbar-icon-link toolbar-icon-badge"
+                            title="Zgłoszenia od klientów<?php echo $rqBadge > 0 ? ' (' . $rqBadge . ' do obsługi)' : ''; ?>"
+                            aria-label="Zgłoszenia od klientów<?php echo $rqBadge > 0 ? ', do obsługi: ' . $rqBadge : ''; ?>">
+                            <img src="../sys-backend/requests.svg" alt="">
+                            <?php if ($rqBadge > 0): ?><span class="toolbar-badge"><?php echo $rqBadge > 99 ? '99+' : (int)$rqBadge; ?></span><?php endif; ?>
+                        </a>
+                    <?php endif; ?>
+                    <?php
                     // opcjonalny link do zewnętrznej strony, pobierany z bazy danych
                     $sql = "SELECT * FROM `settings` where `setting_name` = 'external_link' and status = 1";
                     $result = $conn->query($sql);

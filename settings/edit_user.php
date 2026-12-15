@@ -42,6 +42,8 @@ include __DIR__ . '/_header.php';
 $perm = (int) $worker['user_permissions'];
 require_once __DIR__ . '/../sys-backend/documents_lib.php';
 $docsAccess = $perm === 1 || doc_user_can_access($conn, (int)$worker['user_id'], $perm);
+require_once __DIR__ . '/../sys-backend/requests_lib.php';
+$requestsAccess = $perm === 1 || rq_user_can_access($conn, (int)$worker['user_id'], $perm);
 ?>
 <form method="post" action="backend/update_user.php" class="settings-form">
     <?php echo csrf_field(); ?>
@@ -74,6 +76,10 @@ $docsAccess = $perm === 1 || doc_user_can_access($conn, (int)$worker['user_id'],
 
         <div class="settings-field settings-field-wide">
             <label class="settings-check"><input type="checkbox" name="docs_access" value="1" <?php echo $docsAccess ? 'checked' : ''; ?>> <span>Dostęp do wycen i wykonanych prac (administrator ma zawsze)</span></label>
+        </div>
+
+        <div class="settings-field settings-field-wide">
+            <label class="settings-check"><input type="checkbox" name="requests_access" value="1" <?php echo $requestsAccess ? 'checked' : ''; ?>> <span>Dostęp do zgłoszeń od klientów (administrator ma zawsze)</span></label>
         </div>
 
         <div class="settings-field">

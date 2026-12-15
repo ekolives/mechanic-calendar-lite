@@ -1,0 +1,8 @@
+# Formularz zgłoszeń: osłona plików z konfiguracją i kodem pomocniczym (Apache 2.4).
+Options -Indexes
+
+<FilesMatch "^(config\.php|config\.sample\.php|lib\.php|README\.md)$">
+    Require all denied
+</FilesMatch>
+
+# Inne serwery www (nginx itp.) nie czytają .htaccess: zablokuj tam config.php, lib.php i config.sample.php ręcznie.

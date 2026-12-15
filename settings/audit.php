@@ -45,6 +45,20 @@ function audit_describe(string $process, string $value): array
             return ['label' => 'Usunięcie rezerwacji', 'class' => 'off', 'detail' => $value, 'group' => 'reservation'];
         case 'Update SMTP settings':
             return ['label' => 'Zmiana ustawień SMTP', 'class' => 'purple', 'detail' => $value, 'group' => 'settings'];
+        case 'zgloszenie_wpis':
+            return ['label' => 'Zgłoszenie: wpis', 'class' => 'info', 'detail' => $value, 'group' => 'request'];
+        case 'zgloszenie_status':
+            return ['label' => 'Zgłoszenie: zmiana statusu', 'class' => 'warn', 'detail' => $value, 'group' => 'request'];
+        case 'zgloszenie_rezerwacja':
+            return ['label' => 'Zgłoszenie: rezerwacja', 'class' => 'ok', 'detail' => $value, 'group' => 'request'];
+        case 'zgloszenie_usuniecie':
+            return ['label' => 'Zgłoszenie: usunięcie', 'class' => 'off', 'detail' => $value, 'group' => 'request'];
+        case 'zgloszenia_czyszczenie':
+            return ['label' => 'Zgłoszenia: automatyczne czyszczenie', 'class' => 'muted', 'detail' => $value, 'group' => 'request'];
+        case 'zgloszenia_ustawienia':
+            return ['label' => 'Zgłoszenia: zmiana ustawień', 'class' => 'purple', 'detail' => $value, 'group' => 'settings'];
+        case 'uzytkownik_dostep_zgloszenia':
+            return ['label' => 'Dostęp do zgłoszeń', 'class' => 'purple', 'detail' => $value, 'group' => 'settings'];
     }
 
     if (strncmp($process, 'Notification sent to ', 21) === 0) {
@@ -182,7 +196,8 @@ $typeConditions = [
     'login_fail'   => "(process = 'logowanie' AND `value` NOT LIKE 'success%')",
     'reservation'  => "process IN ('Create reservation', 'Modify reservation', 'Delete reservation')",
     'notification' => "process LIKE 'Notification sent to %'",
-    'settings'     => "process = 'Update SMTP settings'",
+    'settings'     => "process IN ('Update SMTP settings', 'zgloszenia_ustawienia', 'uzytkownik_dostep_zgloszenia')",
+    'request'      => "process IN ('zgloszenie_wpis', 'zgloszenie_status', 'zgloszenie_rezerwacja', 'zgloszenie_usuniecie', 'zgloszenia_czyszczenie')",
 ];
 $typeLabels = [
     'login_ok'     => 'Udane logowania',
@@ -190,6 +205,7 @@ $typeLabels = [
     'reservation'  => 'Rezerwacje',
     'notification' => 'Powiadomienia e-mail',
     'settings'     => 'Zmiany ustawień',
+    'request'      => 'Zgłoszenia od klientów',
 ];
 
 // ---------- filtry (GET) ----------

@@ -91,6 +91,9 @@ $activeTab = $_SESSION['active_tab'] ?? '1';
             <?php if ($settingsError = flash_pop('settings_error')): ?>
                 <div class="settings-alert settings-alert-error settings-alert-page" role="alert"><?php echo htmlspecialchars($settingsError, ENT_QUOTES, 'UTF-8'); ?></div>
             <?php endif; ?>
+            <?php if ($settingsOk = flash_pop('settings_ok')): ?>
+                <div class="settings-alert settings-alert-success settings-alert-page" role="status"><?php echo htmlspecialchars($settingsOk, ENT_QUOTES, 'UTF-8'); ?></div>
+            <?php endif; ?>
 
             <div id="tab-1" class="tab-content <?php echo ($activeTab === '1') ? 'active' : ''; ?>">
                 <?php include "workers.php"; ?>

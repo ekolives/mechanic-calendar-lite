@@ -142,6 +142,14 @@ $stmt->close();
         audit_log($conn, (string)$userName, 'uzytkownik_dostep_dokumenty', $user_login . ': ' . $oldAccess . ' -> ' . $newAccess);
     }
 
+    // dostęp do zgłoszeń od klientów (zmiana trafia do audytu)
+    require_once __DIR__ . '/../../sys-backend/requests_lib.php';
+    $oldReq = rq_set_user_access($conn, $id, !empty($_POST['requests_access']));
+    $newReq = !empty($_POST['requests_access']) ? 1 : 0;
+    if ($oldReq !== null && $oldReq !== $newReq) {
+        audit_log($conn, (string)$userName, 'uzytkownik_dostep_zgloszenia', $user_login . ': ' . $oldReq . ' -> ' . $newReq);
+    }
+
     $conn->close();
 
     header('Location: ../index.php');

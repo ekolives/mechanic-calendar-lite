@@ -43,6 +43,10 @@ include __DIR__ . '/_header.php';
             <label class="settings-check"><input type="checkbox" name="docs_access" value="1" > <span>Dostęp do wycen i wykonanych prac (administrator ma zawsze)</span></label>
         </div>
 
+        <div class="settings-field settings-field-wide">
+            <label class="settings-check"><input type="checkbox" name="requests_access" value="1" > <span>Dostęp do zgłoszeń od klientów (administrator ma zawsze)</span></label>
+        </div>
+
         <div class="settings-field">
             <label for="status">Status</label>
             <select id="status" name="status">

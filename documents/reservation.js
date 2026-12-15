@@ -17,6 +17,11 @@
     var submit = document.getElementById('rsvSubmit');
     var errBox = document.getElementById('rsvError');
 
+    // adresy i nazwa pola id można podmienić (okno jest używane także w zgłoszeniach od klientów)
+    var AVAIL_URL = RSV.availUrl || 'backend/availability.php';
+    var CREATE_URL = RSV.createUrl || 'backend/create_reservation.php';
+    var ID_FIELD = RSV.idField || 'document_id';
+
     var STEP = 30; // minut
     var MONTHS = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
     var DAYS = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
@@ -39,7 +44,7 @@
 
     // ---------- kalendarz miesiąca ----------
     function loadMonth() {
-        var q = 'backend/availability.php?kind=month&month=' + state.month + (state.mechanic ? '&mechanic_id=' + state.mechanic : '');
+        var q = AVAIL_URL + '?kind=month&month=' + state.month + (state.mechanic ? '&mechanic_id=' + state.mechanic : '');
         grid.classList.add('rsv-loading');
         getJson(q).then(function (data) {
             grid.classList.remove('rsv-loading');
@@ -118,7 +123,7 @@
         });
     }
     function loadDay(date) {
-        var q = 'backend/availability.php?kind=day&date=' + date + (state.mechanic ? '&mechanic_id=' + state.mechanic : '');
+        var q = AVAIL_URL + '?kind=day&date=' + date + (state.mechanic ? '&mechanic_id=' + state.mechanic : '');
         timeline.classList.add('rsv-loading');
         getJson(q).then(function (data) {
             timeline.classList.remove('rsv-loading');
@@ -266,17 +271,17 @@
     document.getElementById('rsvForm').addEventListener('submit', function (ev) {
         ev.preventDefault();
         if (!state.mechId || state.from === null) { return; }
-        if (openBtn.dataset.replace === '1' && !confirm('Wycena ma już rezerwację. Utworzyć nową na wybrany termin? Stara rezerwacja zostanie w kalendarzu, usuń ją ręcznie jeśli niepotrzebna.')) { return; }
+        if (openBtn.dataset.replace === '1' && !confirm(RSV.replaceMessage || 'Wycena ma już rezerwację. Utworzyć nową na wybrany termin? Stara rezerwacja zostanie w kalendarzu, usuń ją ręcznie jeśli niepotrzebna.')) { return; }
         submit.disabled = true;
         var body = new URLSearchParams();
         body.set('csrf_token', RSV.csrf);
-        body.set('document_id', RSV.documentId);
+        body.set(ID_FIELD, RSV.documentId);
         body.set('mechanic_id', state.mechId);
         body.set('slot_date', state.date);
         body.set('slot_start', toTime(state.from));
         body.set('slot_time_end', toTime(state.to));
         if (openBtn.dataset.replace === '1') { body.set('replace', '1'); }
-        fetch('backend/create_reservation.php', { method: 'POST', credentials: 'same-origin', body: body })
+        fetch(CREATE_URL, { method: 'POST', credentials: 'same-origin', body: body })
             .then(function (r) { return r.json(); })
             .then(function (res) {
                 if (res.ok) { window.location.reload(); return; }

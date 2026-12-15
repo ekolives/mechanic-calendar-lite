@@ -66,6 +66,10 @@ if (isset($_POST['user_login'], $_POST['user_password'], $_POST['permissions'], 
         doc_set_user_access($conn, $newUserId, true);
         audit_log($conn, (string)$userName, 'uzytkownik_dostep_dokumenty', $user_login . ': 0 -> 1');
     }
+    require_once __DIR__ . '/../../sys-backend/requests_lib.php';
+    if (!empty($_POST['requests_access']) && rq_set_user_access($conn, $newUserId, true) !== null) {
+        audit_log($conn, (string)$userName, 'uzytkownik_dostep_zgloszenia', $user_login . ': 0 -> 1');
+    }
     $conn->close();
 
     header('Location: ../index.php');
