@@ -4,9 +4,13 @@
 .rq-table .rq-desc { max-width: 320px; }
 .rq-head h2 { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
 
-.rq-data { display: block; }
-.rq-line { display: flex; flex-direction: row; gap: 14px; padding: 7px 0; border-bottom: 1px solid #e2e8f0; }
-.rq-k { flex: 0 0 160px; color: #64748b; font-weight: 600; }
+.rq-data { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.rq-col { padding: 12px 16px 6px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; min-width: 0; }
+.rq-col-title { margin: 0 0 6px; padding-bottom: 8px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #475569; border-bottom: 2px solid #1d4ed8; }
+.rq-col:nth-child(2) .rq-col-title { border-bottom-color: #b45309; }
+.rq-line { display: flex; flex-direction: row; gap: 14px; padding: 9px 0; border-bottom: 1px solid #e2e8f0; }
+.rq-line:last-child { border-bottom: 0; }
+.rq-k { flex: 0 0 150px; color: #64748b; font-weight: 600; }
 .rq-v { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .rq-seen { margin-top: 14px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
 
@@ -33,6 +37,7 @@
 .rq-log-body { margin-top: 4px; overflow-wrap: anywhere; }
 
 @media (max-width: 700px) {
+    .rq-data { grid-template-columns: minmax(0, 1fr); }
     .rq-line { flex-direction: column; gap: 0; }
     .rq-k { flex: none; font-size: 13px; }
     .rq-kinds { flex-direction: column; }
@@ -47,4 +52,27 @@
     .rq-table td::before { content: attr(data-label); color: #64748b; font-weight: 600; text-align: left; flex: 0 0 90px; }
     .rq-table td.settings-actions::before { content: none; }
     .rq-table .rq-desc { max-width: none; }
+}
+
+/* ---- zakładki ekranu zgłoszenia: kolory i ramka są we wspólnym documents.css (.docs-tabs-color); tu tylko elementy zgłoszeń ---- */
+.rq-tab-dot { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; background: #dc2626; vertical-align: middle; }
+.rq-callback-info { margin: 0 0 12px; text-align: left; }
+.rq-tabs .rq-kind { background: #fff; }
+.rq-tabs .rq-status-row { border-top-color: rgba(0, 0, 0, .12); }
+.rq-tabs .rq-log li { border-bottom-color: rgba(0, 0, 0, .12); }
+
+/* wiersz statusu na górze zakładki "Status i dziennik": linia oddzielająca jest pod nim, a nie nad */
+.rq-tabs [data-panel="log"] .rq-status-row { margin: 0 0 14px; padding: 0 0 14px; border-top: 0; border-bottom: 1px solid rgba(0, 0, 0, .12); }
+
+/* tab "Kontakt z klientem": termin kontaktu, skróty i zapis w jednym wierszu (zawija się dopiero na wąskim ekranie) */
+.rq-callback-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 6px; }
+.rq-callback-row label { margin: 0; white-space: nowrap; }
+.rq-callback-row input[type="datetime-local"] { width: auto; min-width: 0; margin: 0 4px 0 0; max-width: 200px; }
+.rq-callback-row .settings-btn { margin: 0; white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+.rq-callback-row .rq-save { margin-left: auto; }
+@media (max-width: 700px) {
+    .rq-callback-row { flex-direction: column; align-items: stretch; }
+    .rq-callback-row label { white-space: normal; }
+    .rq-callback-row input[type="datetime-local"] { max-width: none; width: 100%; }
+    .rq-callback-row .rq-save { margin-left: 0; }
 }

@@ -304,6 +304,13 @@ ob_start();
 </div>
 <?php $notesField = ob_get_clean(); ?>
 
+<div class="settings-form-actions settings-form-actions-split docs-main-actions">
+    <a href="index.php" class="settings-btn">Powrót do listy</a>
+    <div class="settings-form-actions-group">
+        <?php if (!$locked): ?><button type="submit" form="docForm" class="settings-btn settings-btn-primary">Zapisz</button><?php endif; ?>
+    </div>
+</div>
+
 <?php if ($id > 0): ?>
 <?php
 // ostatnia wysyłka e-mailem (wpis w audycie: "NUMER -> adres"; sukces albo błąd)
@@ -326,7 +333,7 @@ if ($isQuote && !empty($doc['slot_id'])) {
     $stmt->close();
 }
 ?>
-<section class="settings-card docs-tabs" id="docsTabs">
+<section class="settings-card docs-tabs docs-tabs-color" id="docsTabs" data-active="mail">
     <div class="docs-tablist" role="tablist">
         <button type="button" class="docs-tab" role="tab" data-tab="mail">Wysyłka e-mail</button>
         <?php if ($isQuote): ?><button type="button" class="docs-tab" role="tab" data-tab="reserve">Rezerwacja w kalendarzu</button><?php endif; ?>
@@ -442,13 +449,6 @@ if ($isQuote && !empty($doc['slot_id'])) {
 <section class="settings-card"><?php echo $notesField; ?></section>
 <?php endif; ?>
 
-<div class="settings-form-actions settings-form-actions-split docs-main-actions">
-    <a href="index.php" class="settings-btn">Powrót do listy</a>
-    <div class="settings-form-actions-group">
-        <?php if (!$locked): ?><button type="submit" form="docForm" class="settings-btn settings-btn-primary">Zapisz</button><?php endif; ?>
-    </div>
-</div>
-
 <script>
 (function () {
     var box = document.getElementById('docsTabs');
@@ -457,6 +457,7 @@ if ($isQuote && !empty($doc['slot_id'])) {
     function show(name) {
         tabs.forEach(function (t) { var on = t.dataset.tab === name; t.classList.toggle('is-active', on); t.setAttribute('aria-selected', on ? 'true' : 'false'); });
         panels.forEach(function (p) { p.hidden = p.dataset.panel !== name; });
+        box.dataset.active = name; // kolor ramki zależy od aktywnej zakładki
         try { sessionStorage.setItem('docsTab', name); } catch (e) {}
     }
     tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.tab); }); });

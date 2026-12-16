@@ -43,3 +43,26 @@
         radios.forEach(function (r) { r.checked = r.value === kind; });
     }
 })();
+
+// Zakładki na ekranie zgłoszenia (to samo co w wycenie). Wybór jest pamiętany w obrębie sesji przeglądarki,
+// więc po zapisaniu wpisu wracasz na tę samą zakładkę, a po zmianie rezerwacji (przeładowanie) też.
+(function () {
+    'use strict';
+    var box = document.getElementById('rqTabs');
+    if (!box) { return; }
+    var tabs = box.querySelectorAll('.docs-tab'), panels = box.querySelectorAll('.docs-tabpanel');
+    function show(name) {
+        tabs.forEach(function (t) {
+            var on = t.dataset.tab === name;
+            t.classList.toggle('is-active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        panels.forEach(function (p) { p.hidden = p.dataset.panel !== name; });
+        box.dataset.active = name; // kolor ramki karty zależy od aktywnej zakładki
+        try { sessionStorage.setItem('rqTab', name); } catch (e) {}
+    }
+    tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.tab); }); });
+    var start = box.dataset.active || 'contact';
+    try { start = sessionStorage.getItem('rqTab') || start; } catch (e) {}
+    show(box.querySelector('[data-tab="' + start + '"]') ? start : 'contact');
+})();

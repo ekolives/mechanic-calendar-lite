@@ -88,27 +88,29 @@ $line = static function (string $label, string $html): void {
     </div>
 
     <div class="rq-data">
-        <?php
-        $line('Imię', $h($rq['name']));
-        $line('Telefon', '<a href="' . $h(rq_tel_href((string)$rq['phone'])) . '"><strong>' . $h($rq['phone']) . '</strong></a>');
-        if ($rq['email'] !== '') {
-            $line('E-mail', '<a href="mailto:' . $h($rq['email']) . '">' . $h($rq['email']) . '</a>');
-        }
-        $line('VIN', $h($rq['vin']));
-        if ($rq['plate'] !== '') {
-            $line('Nr rejestracyjny', $h($rq['plate']));
-        }
-        if ($rq['odometer'] !== null) {
-            $line('Przebieg', $h(number_format((int)$rq['odometer'], 0, ',', ' ')) . ' km');
-        }
-        if ($rq['drivable'] !== null) {
-            $line('Auto na chodzie', (int)$rq['drivable'] === 1 ? 'tak' : '<strong class="rq-overdue-text">nie</strong>');
-        }
-        if ($rq['preferred_time'] !== '') {
-            $line('Preferowany termin', $h($rq['preferred_time']));
-        }
-        $line('Opis usterki', nl2br($h($rq['description'])));
-        ?>
+        <div class="rq-col">
+            <h3 class="rq-col-title">Klient</h3>
+            <?php
+            $line('Imię', $h($rq['name']));
+            $line('Telefon', '<a href="' . $h(rq_tel_href((string)$rq['phone'])) . '"><strong>' . $h($rq['phone']) . '</strong></a>');
+            if ($rq['email'] !== '') {
+                $line('E-mail', '<a href="mailto:' . $h($rq['email']) . '">' . $h($rq['email']) . '</a>');
+            }
+            $line('Preferowany termin', $rq['preferred_time'] !== '' ? $h($rq['preferred_time']) : '<span class="docs-muted">-</span>');
+            $line('Nr rejestracyjny', $rq['plate'] !== '' ? $h($rq['plate']) : '<span class="docs-muted">-</span>');
+            ?>
+        </div>
+        <div class="rq-col">
+            <h3 class="rq-col-title">Pojazd i usterka</h3>
+            <?php
+            $line('VIN', $h($rq['vin']));
+            $line('Przebieg', $rq['odometer'] !== null ? $h(number_format((int)$rq['odometer'], 0, ',', ' ')) . ' km' : '<span class="docs-muted">-</span>');
+            if ($rq['drivable'] !== null) {
+                $line('Auto na chodzie', (int)$rq['drivable'] === 1 ? 'tak' : '<strong class="rq-overdue-text">nie</strong>');
+            }
+            $line('Opis usterki', nl2br($h($rq['description'])));
+            ?>
+        </div>
     </div>
 
     <?php if ($seenDocs || $seenReservations || $seenRequests): ?>
@@ -129,8 +131,46 @@ $line = static function (string $label, string $html): void {
     <?php endif; ?>
 </section>
 
-<section class="settings-card">
-    <div class="settings-card-head"><h2>Rezerwacja w kalendarzu</h2></div>
+<section class="settings-card docs-tabs docs-tabs-color rq-tabs" id="rqTabs" data-active="contact">
+    <div class="docs-tablist" role="tablist">
+        <button type="button" class="docs-tab" role="tab" data-tab="contact">Kontakt z klientem<?php if ($overdue): ?> <span class="rq-tab-dot" title="Termin kontaktu minął"></span><?php endif; ?></button>
+        <button type="button" class="docs-tab" role="tab" data-tab="reserve">Rezerwacja w kalendarzu</button>
+        <button type="button" class="docs-tab" role="tab" data-tab="log">Status i dziennik</button>
+    </div>
+
+    <div class="docs-tabpanel" role="tabpanel" data-panel="contact" hidden>
+        <?php if ($rq['callback_at'] !== null && $open): ?>
+            <p class="rq-callback-info <?php echo $overdue ? 'rq-overdue-text' : ''; ?>">
+                Zaplanowany kontakt: <strong><?php echo $h(substr((string)$rq['callback_at'], 0, 16)); ?></strong><?php echo $overdue ? ' (termin minął)' : ''; ?>
+            </p>
+        <?php endif; ?>
+    <form method="post" action="backend/request_action.php" class="rq-form">
+        <?php echo $csrf; ?>
+        <input type="hidden" name="request_id" value="<?php echo $id; ?>">
+        <input type="hidden" name="action" value="note">
+        <div class="rq-kinds" role="radiogroup" aria-label="Rodzaj wpisu">
+            <label class="rq-kind"><input type="radio" name="kind" value="note" checked> <span>Notatka</span></label>
+            <label class="rq-kind"><input type="radio" name="kind" value="called"> <span>Rozmowa z klientem</span></label>
+            <label class="rq-kind"><input type="radio" name="kind" value="no_answer"> <span>Dzwoniłem, nie odbiera</span></label>
+            <label class="rq-kind"><input type="radio" name="kind" value="callback"> <span>Zaplanowałem kontakt</span></label>
+        </div>
+        <div class="settings-field settings-field-wide">
+            <label for="rq-body">Treść wpisu</label>
+            <textarea id="rq-body" name="body" rows="3" maxlength="2000" placeholder="np. umówiony na przegląd w czwartek, prosi o wycenę, poczta głosowa"></textarea>
+        </div>
+        <div class="rq-callback-row" id="rq-callback-wrap">
+            <label for="rq-callback">Kiedy oddzwonić <span class="docs-muted">(opcjonalnie)</span></label>
+            <input id="rq-callback" type="datetime-local" name="callback_at" step="900">
+            <button type="button" class="settings-btn" data-in-hours="2">Za 2 godz.</button>
+            <button type="button" class="settings-btn" data-tomorrow="9">Jutro 9:00</button>
+            <button type="button" class="settings-btn" data-tomorrow="14">Jutro 14:00</button>
+            <button type="submit" class="settings-btn settings-btn-primary rq-save">Zapisz wpis</button>
+        </div>
+    </form>
+
+    </div>
+
+    <div class="docs-tabpanel" role="tabpanel" data-panel="reserve" hidden>
     <div class="docs-reserve-box">
         <?php if ($slot && empty($slot['hidden'])): ?>
             <a href="reservation_details.php?slot_id=<?php echo (int)$slot['slot_id']; ?>">REQ<?php echo str_pad((string)(int)$slot['slot_id'], 7, '0', STR_PAD_LEFT); ?></a>
@@ -146,44 +186,9 @@ $line = static function (string $label, string $html): void {
             <button type="button" class="settings-btn settings-btn-primary" id="openReserve" data-replace="<?php echo (int)$rq['slot_id'] > 0 ? '1' : '0'; ?>"><?php echo (int)$rq['slot_id'] > 0 ? 'Zmień termin' : 'Znajdź termin i zarezerwuj'; ?></button>
         <?php endif; ?>
     </div>
-</section>
-
-<section class="settings-card">
-    <div class="settings-card-head">
-        <h2>Kontakt z klientem</h2>
-        <?php if ($rq['callback_at'] !== null && $open): ?>
-            <p class="<?php echo $overdue ? 'rq-overdue-text' : ''; ?>">
-                Zaplanowany kontakt: <strong><?php echo $h(substr((string)$rq['callback_at'], 0, 16)); ?></strong><?php echo $overdue ? ' (termin minął)' : ''; ?>
-            </p>
-        <?php endif; ?>
     </div>
 
-    <form method="post" action="backend/request_action.php" class="rq-form">
-        <?php echo $csrf; ?>
-        <input type="hidden" name="request_id" value="<?php echo $id; ?>">
-        <input type="hidden" name="action" value="note">
-        <div class="rq-kinds" role="radiogroup" aria-label="Rodzaj wpisu">
-            <label class="rq-kind"><input type="radio" name="kind" value="note" checked> <span>Notatka</span></label>
-            <label class="rq-kind"><input type="radio" name="kind" value="called"> <span>Rozmowa z klientem</span></label>
-            <label class="rq-kind"><input type="radio" name="kind" value="no_answer"> <span>Dzwoniłem, nie odbiera</span></label>
-            <label class="rq-kind"><input type="radio" name="kind" value="callback"> <span>Zaplanowałem kontakt</span></label>
-        </div>
-        <div class="settings-field settings-field-wide">
-            <label for="rq-body">Treść wpisu</label>
-            <textarea id="rq-body" name="body" rows="3" maxlength="2000" placeholder="np. umówiony na przegląd w czwartek, prosi o wycenę, poczta głosowa"></textarea>
-        </div>
-        <div class="settings-field rq-callback" id="rq-callback-wrap">
-            <label for="rq-callback">Kiedy oddzwonić / skontaktować się <span class="docs-muted">(opcjonalnie)</span></label>
-            <input id="rq-callback" type="datetime-local" name="callback_at" step="900">
-            <div class="rq-quick">
-                <button type="button" class="settings-btn" data-in-hours="2">Za 2 godz.</button>
-                <button type="button" class="settings-btn" data-tomorrow="9">Jutro 9:00</button>
-                <button type="button" class="settings-btn" data-tomorrow="14">Jutro 14:00</button>
-            </div>
-        </div>
-        <div class="rq-submit"><button type="submit" class="settings-btn settings-btn-primary">Zapisz wpis</button></div>
-    </form>
-
+    <div class="docs-tabpanel" role="tabpanel" data-panel="log" hidden>
     <div class="rq-status-row">
         <form method="post" action="backend/request_action.php" class="rq-inline">
             <?php echo $csrf; ?>
@@ -218,10 +223,7 @@ $line = static function (string $label, string $html): void {
             </form>
         <?php endif; ?>
     </div>
-</section>
 
-<section class="settings-card">
-    <div class="settings-card-head"><h2>Dziennik (<?php echo count($notes); ?>)</h2></div>
     <?php if (!$notes): ?>
         <p class="docs-muted">Brak wpisów. Pierwszy wpis powstanie po zapisaniu notatki lub zmianie statusu.</p>
     <?php endif; ?>
@@ -236,6 +238,7 @@ $line = static function (string $label, string $html): void {
             </li>
         <?php endforeach; ?>
     </ul>
+    </div>
 </section>
 
 <?php if ($status !== 'rejected'): ?>
