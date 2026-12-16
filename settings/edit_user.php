@@ -37,6 +37,8 @@ $mechanicsResult = $conn->query("SELECT mechanic_id, mechanic_name FROM mechanic
 
 $pageTitle = 'Edytuj użytkownika';
 $backTab = '2';
+$bareCard = true;                         // dwa własne boxy zamiast jednej karty z nagłówkiem
+$pageWidthClass = 'settings-page-split';  // szersza strona na dwie kolumny
 include __DIR__ . '/_header.php';
 
 $perm = (int) $worker['user_permissions'];
@@ -49,49 +51,61 @@ $requestsAccess = $perm === 1 || rq_user_can_access($conn, (int)$worker['user_id
     <?php echo csrf_field(); ?>
     <input type="hidden" name="id" value="<?php echo $h($worker['user_id']); ?>">
 
-    <div class="settings-grid">
-        <div class="settings-field">
-            <label for="user_login">Login</label>
-            <input id="user_login" type="text" name="user_login" value="<?php echo $h($worker['user_login']); ?>" required autocomplete="off">
-        </div>
+    <div class="settings-split">
+        <section class="settings-card">
+            <div class="settings-card-head">
+                <h2>Edytuj użytkownika</h2>
+            </div>
 
-        <div class="settings-field">
-            <label for="user_password">Hasło</label>
-            <input id="user_password" type="password" name="user_password" autocomplete="new-password" placeholder="Pozostaw puste, aby nie zmieniać">
-        </div>
+            <div class="settings-grid settings-grid-single">
+                <div class="settings-field">
+                    <label for="user_login">Login</label>
+                    <input id="user_login" type="text" name="user_login" value="<?php echo $h($worker['user_login']); ?>" required autocomplete="off">
+                </div>
 
-        <div class="settings-field settings-field-wide">
-            <label for="user_email">Email</label>
-            <input id="user_email" type="email" name="user_email" value="<?php echo $h($worker['user_email']); ?>" autocomplete="off">
-        </div>
+                <div class="settings-field">
+                    <label for="user_password">Hasło</label>
+                    <input id="user_password" type="password" name="user_password" autocomplete="new-password" placeholder="Pozostaw puste, aby nie zmieniać">
+                </div>
 
-        <div class="settings-field">
-            <label for="permissions">Typ</label>
-            <select id="permissions" name="permissions">
-                <option value="1" <?php echo $perm === 1 ? 'selected' : ''; ?>>Administrator</option>
-                <option value="2" <?php echo $perm === 2 ? 'selected' : ''; ?>>Użytkownik</option>
-                <option value="3" <?php echo $perm === 3 ? 'selected' : ''; ?>>Współpracownik</option>
-            </select>
-        </div>
+                <div class="settings-field">
+                    <label for="user_email">Email</label>
+                    <input id="user_email" type="email" name="user_email" value="<?php echo $h($worker['user_email']); ?>" autocomplete="off">
+                </div>
 
-        <div class="settings-field settings-field-wide">
-            <label class="settings-check"><input type="checkbox" name="docs_access" value="1" <?php echo $docsAccess ? 'checked' : ''; ?>> <span>Dostęp do wycen i wykonanych prac (administrator ma zawsze)</span></label>
-        </div>
+                <div class="settings-field">
+                    <label for="permissions">Typ</label>
+                    <select id="permissions" name="permissions">
+                        <option value="1" <?php echo $perm === 1 ? 'selected' : ''; ?>>Administrator</option>
+                        <option value="2" <?php echo $perm === 2 ? 'selected' : ''; ?>>Użytkownik</option>
+                        <option value="3" <?php echo $perm === 3 ? 'selected' : ''; ?>>Współpracownik</option>
+                    </select>
+                </div>
 
-        <div class="settings-field settings-field-wide">
-            <label class="settings-check"><input type="checkbox" name="requests_access" value="1" <?php echo $requestsAccess ? 'checked' : ''; ?>> <span>Dostęp do zgłoszeń od klientów (administrator ma zawsze)</span></label>
-        </div>
+                <div class="settings-field">
+                    <label for="status">Status</label>
+                    <select id="status" name="status">
+                        <option value="0" <?php echo !$worker['user_status'] ? 'selected' : ''; ?>>Nieaktywny</option>
+                        <option value="1" <?php echo $worker['user_status'] ? 'selected' : ''; ?>>Aktywny</option>
+                    </select>
+                </div>
 
-        <div class="settings-field">
-            <label for="status">Status</label>
-            <select id="status" name="status">
-                <option value="0" <?php echo !$worker['user_status'] ? 'selected' : ''; ?>>Nieaktywny</option>
-                <option value="1" <?php echo $worker['user_status'] ? 'selected' : ''; ?>>Aktywny</option>
-            </select>
-        </div>
+                <div class="settings-field">
+                    <label class="settings-check"><input type="checkbox" name="docs_access" value="1" <?php echo $docsAccess ? 'checked' : ''; ?>> <p>Dostęp do wycen i wykonanych prac (administrator ma zawsze)</p></label>
+                </div>
 
-        <div class="settings-field settings-field-wide">
-            <label>Uprawnienia do</label>
+                <div class="settings-field">
+                    <label class="settings-check"><input type="checkbox" name="requests_access" value="1" <?php echo $requestsAccess ? 'checked' : ''; ?>> <p>Dostęp do zgłoszeń od klientów (administrator ma zawsze)</p></label>
+                </div>
+            </div>
+        </section>
+
+        <section class="settings-card">
+            <div class="settings-card-head">
+                <h2>Uprawnienia do</h2>
+                <p>Mechanicy, których kalendarz widzi użytkownik, i powiadomienia e-mail o nowych rezerwacjach.</p>
+            </div>
+
             <div class="settings-check-list">
                 <?php if ($mechanicsResult): ?>
                     <?php while ($mechanic = $mechanicsResult->fetch_assoc()): ?>
@@ -113,7 +127,7 @@ $requestsAccess = $perm === 1 || rq_user_can_access($conn, (int)$worker['user_id
                     <?php endwhile; ?>
                 <?php endif; ?>
             </div>
-        </div>
+        </section>
     </div>
 
     <div class="settings-form-actions settings-form-actions-split">

@@ -1,7 +1,7 @@
 <?php
 /**
  * Publiczna strona "Polityka prywatności" (bez logowania) - na nią kieruje link / kod QR z wydruku dokumentu.
- * Dane firmy i treść pochodzą z ustawień dokumentów (documents/settings.php).
+ * Dane firmy i treść pochodzą z ustawień dokumentów w głównym panelu ustawień.
  */
 // Strona publiczna: celowo bez session_config.php / db_connect.php (te wymagają zalogowania). Tylko odczyt ustawień firmy.
 require_once __DIR__ . '/sys-backend/config.php';

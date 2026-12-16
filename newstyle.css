@@ -1504,6 +1504,145 @@ body.login-page {
   margin: 0 auto;
 }
 
+.settings-directory-page {
+  max-width: 1050px;
+}
+
+.settings-directory {
+  padding: 22px;
+}
+
+.settings-directory .settings-card-head {
+  margin-bottom: 20px;
+}
+
+.settings-directory-table-wrap {
+  overflow: hidden;
+  border: 1px solid #dbe3ec;
+  border-radius: 12px;
+}
+
+.settings-directory-table {
+  width: 100%;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+body.settings-index .settings-directory-table th {
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 1px solid #dbe3ec;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  letter-spacing: .04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+body.settings-index .settings-directory-table td {
+  padding: 16px;
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+  background: #fff;
+  vertical-align: middle;
+}
+
+body.settings-index .settings-directory-table tbody tr:first-child td {
+  border-top: 0;
+}
+
+body.settings-index .settings-directory-table tbody tr:hover td {
+  background: #f8fbff;
+}
+
+.settings-directory-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #1e293b;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.settings-directory-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 18px;
+}
+
+.settings-directory-description {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.settings-directory-action {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.settings-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  margin: 0 0 16px;
+  padding: 8px 13px 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
+  color: #334155;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+
+.settings-back-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.settings-back-link:hover {
+  border-color: #93c5fd;
+  background: #f8fbff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, .1);
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.settings-back-link:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, .2);
+  outline-offset: 2px;
+}
+
+.docs-logo-preview {
+  display: block;
+  max-width: 240px;
+  max-height: 80px;
+  margin: 6px 0;
+}
+
 .settings-page .calendar-settings-switch p {
   margin: 4px 0 0;
   color: #64748b;
@@ -1737,6 +1876,50 @@ body.login-page {
 }
 
 @media (max-width: 700px) {
+  .settings-directory {
+    padding: 14px;
+  }
+
+  .settings-directory-table-wrap {
+    overflow: visible;
+    border: 0;
+  }
+
+  .settings-directory-table,
+  .settings-directory-table tbody,
+  .settings-directory-table tr,
+  body.settings-index .settings-directory-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .settings-directory-table thead {
+    display: none;
+  }
+
+  body.settings-index .settings-directory-table tbody tr {
+    margin-bottom: 10px;
+    border: 1px solid #dbe3ec;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  body.settings-index .settings-directory-table td {
+    border: 0;
+    padding: 12px 14px;
+  }
+
+  body.settings-index .settings-directory-table .settings-directory-description {
+    padding-top: 0;
+    padding-left: 62px;
+  }
+
+  body.settings-index .settings-directory-table .settings-directory-action {
+    padding-top: 0;
+    text-align: right;
+  }
+
   .settings-grid {
     grid-template-columns: 1fr;
   }
@@ -2679,4 +2862,30 @@ a.login-submit {
   line-height: 18px;
   text-align: center;
   pointer-events: none;
+}
+
+/* ekrany ustawień z dwoma boxami obok siebie (np. edycja użytkownika): szersza strona, na telefonie jeden pod drugim */
+.settings-page-split {
+  max-width: 1040px;
+}
+
+.settings-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  align-items: start;
+}
+
+.settings-split > .settings-card {
+  margin-bottom: 0;
+}
+
+.settings-grid.settings-grid-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 800px) {
+  .settings-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

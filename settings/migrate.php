@@ -16,7 +16,7 @@ $pending = array_diff_key($available, array_flip($applied));
 $migrateOk = flash_pop('migrate_ok');
 
 $pageTitle = 'Aktualizacja bazy danych';
-$backTab = '5';
+$backTab = '5&section=updates';
 include __DIR__ . '/_header.php';
 ?>
 <?php if ($migrateOk): ?>
@@ -36,14 +36,14 @@ include __DIR__ . '/_header.php';
     <form method="post" action="backend/run_migrations.php" class="settings-form">
         <?php echo csrf_field(); ?>
         <div class="settings-form-actions settings-form-actions-split">
-            <a href="index.php?tab=5" class="settings-btn">Powrót</a>
+            <a href="index.php?tab=5&amp;section=updates" class="settings-btn">Powrót</a>
             <button type="submit" class="settings-btn settings-btn-primary">Uruchom migracje</button>
         </div>
     </form>
 <?php else: ?>
     <p>Baza danych jest aktualna.</p>
     <div class="settings-form-actions">
-        <a href="index.php?tab=5" class="settings-btn">Powrót</a>
+        <a href="index.php?tab=5&amp;section=updates" class="settings-btn">Powrót</a>
     </div>
 <?php endif; ?>
 <?php include __DIR__ . '/_footer.php'; ?>

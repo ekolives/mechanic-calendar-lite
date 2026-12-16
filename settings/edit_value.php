@@ -24,7 +24,7 @@ $result->free();
 $stmt->close();
 
 $pageTitle = 'Edytuj zmienną';
-$backTab = '5';
+$backTab = '5&section=general';
 include __DIR__ . '/_header.php';
 ?>
 <form action="backend/update_value.php" method="post" class="settings-form">
@@ -57,7 +57,7 @@ include __DIR__ . '/_header.php';
     </div>
 
     <div class="settings-form-actions settings-form-actions-split">
-        <a href="index.php?tab=5" class="settings-btn">Powrót</a>
+        <a href="index.php?tab=5&amp;section=general" class="settings-btn">Powrót</a>
         <button type="submit" class="settings-btn settings-btn-primary">Zapisz</button>
     </div>
 </form>

@@ -7,7 +7,7 @@ require_post();
 
 
 
-$back = '../settings.php';
+$back = '../../settings/index.php?tab=5&section=documents';
 $text = ['company_name' => 255, 'company_address' => 255, 'company_nip' => 30, 'company_phone' => 50, 'company_email' => 255, 'company_footer' => 2000];
 foreach ($text as $key => $max) {
     $val = trim((string)($_POST[$key] ?? ''));

@@ -11,7 +11,7 @@ require_once __DIR__ . '/../../sys-backend/licence.php';
 require_admin();
 require_post();
 
-$back = '../index.php?tab=7';
+$back = '../index.php?tab=5&section=licence';
 $fail = static function (string $message) use ($back): void {
     flash_set('licence_error', $message);
     header('Location: ' . $back);

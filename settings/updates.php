@@ -14,11 +14,20 @@ if ($user_system_permissions != 1) {
 $appVersion = trim((string)@file_get_contents(__DIR__ . '/../VERSION'));
 $licenceOk = flash_pop('licence_ok');
 $licenceErr = flash_pop('licence_error');
+$settingsSection = isset($settingsSection) && in_array($settingsSection, ['updates', 'licence', 'backups'], true)
+    ? $settingsSection
+    : 'updates';
 ?>
 <div class="settings-page">
+<a href="index.php?tab=5" class="settings-back-link">
+    <span class="settings-back-icon" aria-hidden="true">←</span>
+    <span>Wszystkie ustawienia</span>
+</a>
+
+<?php if ($settingsSection === 'licence'): ?>
 <section class="settings-card">
     <div class="settings-card-head">
-        <h2>Aktualizacje</h2>
+        <h2>Licencja</h2>
     </div>
 
     <?php if (!migrator_is_current($conn)): ?>
@@ -96,6 +105,7 @@ $licenceErr = flash_pop('licence_error');
         </form>
     <?php endif; ?>
 </section>
+<?php endif; ?>
 
 <?php
 require_once __DIR__ . '/../sys-backend/updater.php';
@@ -112,9 +122,10 @@ $licenceValid = $migrationsOk && licence_allows_updates($conn);
 $reqOk = $check && $check['requirements'] && $check['requirements']['blocking'] === 0;
 $canUpdate = $migrationsOk && $licenceValid && $check && $check['newer'] && $reqOk && $upd['status'] !== 'running' && $upd['status'] !== 'failed_rollback';
 ?>
+<?php if ($settingsSection === 'updates'): ?>
 <section class="settings-card">
     <div class="settings-card-head">
-        <h2>Nowa wersja</h2>
+        <h2>Aktualizacje</h2>
     </div>
     <?php if ($updOk): ?><div class="settings-alert settings-alert-success" role="status"><?php echo esc($updOk); ?></div><?php endif; ?>
     <?php if ($updErr): ?><div class="settings-alert settings-alert-error" role="alert"><?php echo esc($updErr); ?></div><?php endif; ?>
@@ -267,6 +278,7 @@ $canUpdate = $migrationsOk && $licenceValid && $check && $check['newer'] && $req
         </script>
     <?php endif; ?>
 </section>
+<?php endif; ?>
 
 <?php
 // kopie zapasowe działają także bez aktualnych migracji (zrzut bazy nie zależy od schematu)
@@ -281,6 +293,7 @@ try {
     $backupDirError = $e->getMessage();
 }
 ?>
+<?php if ($settingsSection === 'backups'): ?>
 <section class="settings-card">
     <div class="settings-card-head">
         <h2>Kopie zapasowe</h2>
@@ -336,4 +349,5 @@ try {
         </form>
     <?php endif; ?>
 </section>
+<?php endif; ?>
 </div>

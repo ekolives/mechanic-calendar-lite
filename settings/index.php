@@ -14,7 +14,6 @@ if ($user_system_permissions != 1) {
 
 /** @var string $lang_slot_name */
 /** @var string $lang_users */
-/** @var string $lang_help */
 /** @var string $lang_slot_translations */
 /** @var string $lang_back */
 /** @var string $lang_settings */
@@ -24,16 +23,23 @@ if ($user_system_permissions != 1) {
 
 // Jeśli parametr tab jest w URL, zapisz go w sesji
 if (isset($_GET['tab'])) {
-    $_SESSION['active_tab'] = in_array((string)$_GET['tab'], ['1','2','3','4','5','6','7'], true) ? (string)$_GET['tab'] : '1';
+    $requestedTab = (string)$_GET['tab'];
+    $_SESSION['active_tab'] = in_array($requestedTab, ['1','2','4','5','6'], true) ? $requestedTab : ($requestedTab === '7' ? '5' : '1');
+    if ($requestedTab === '7' && !isset($_GET['section'])) {
+        $_GET['section'] = 'updates';
+    }
 }
 
 // Jeśli jest wysłany hidden input z forma, zaktualizuj sesję
 if (isset($_POST['active_tab'])) {
-    $_SESSION['active_tab'] = in_array((string)$_POST['active_tab'], ['1','2','3','4','5','6','7'], true) ? (string)$_POST['active_tab'] : '1';
+    $_SESSION['active_tab'] = in_array((string)$_POST['active_tab'], ['1','2','4','5','6'], true) ? (string)$_POST['active_tab'] : '1';
 }
 
 // Pobierz aktywny tab ze sesji, domyślnie 1
 $activeTab = $_SESSION['active_tab'] ?? '1';
+if (!in_array((string)$activeTab, ['1','2','4','5','6'], true)) {
+    $activeTab = '1'; // np. zapisana w sesji nieistniejąca już zakładka "Pomoc" (3)
+}
 ?>
 
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -66,11 +72,9 @@ $activeTab = $_SESSION['active_tab'] ?? '1';
                 <div class="tabs desktop-calendar-nav">
                     <div class="tab" data-tab="1"><?php echo esc($lang_slot_name) ?></div>
                     <div class="tab" data-tab="2"><?php echo esc($lang_users) ?></div>
-                    <div class="tab" data-tab="3"><?php echo esc($lang_help) ?></div>
                     <div class="tab" data-tab="4"><?php echo esc($lang_slot_translations) ?></div>
                     <div class="tab" data-tab="5"><?php echo esc($lang_settings) ?></div>
                     <div class="tab" data-tab="6">Audyt</div>
-                    <div class="tab" data-tab="7">Aktualizacje</div>
                 </div>
 
                 <div class="desktop-toolbar-actions">
@@ -103,10 +107,6 @@ $activeTab = $_SESSION['active_tab'] ?? '1';
                 <?php include "users.php"; ?>
             </div>
             
-            <div id="tab-3" class="tab-content <?php echo ($activeTab === '3') ? 'active' : ''; ?>">
-                <?php include "help.php"; ?>
-            </div>
-
             <div id="tab-4" class="tab-content <?php echo ($activeTab === '4') ? 'active' : ''; ?>">
                 <?php include "translations.php"; ?>
             </div>
@@ -124,10 +124,6 @@ $activeTab = $_SESSION['active_tab'] ?? '1';
                 ?>
             </div>
 
-            <div id="tab-7" class="tab-content <?php echo ($activeTab === '7') ? 'active' : ''; ?>">
-                <?php include "updates.php"; ?>
-            </div>
-
         </div>
     </div>
 
@@ -135,7 +131,6 @@ $activeTab = $_SESSION['active_tab'] ?? '1';
     <script>
         const tabs = document.querySelectorAll('.tab');
         const contents = document.querySelectorAll('.tab-content');
-        const activeTab = '<?php echo $activeTab; ?>';
 
         tabs.forEach(tab => {
             tab.addEventListener('click', () => {
@@ -144,27 +139,7 @@ $activeTab = $_SESSION['active_tab'] ?? '1';
                 // Pomiń link do kalendarza
                 if (tabNum === '0') return;
 
-                // Audyt jest ładowany po stronie serwera tylko dla aktywnej zakładki - wymaga przeładowania
-                if (tabNum === '6') {
-                    window.location.href = 'index.php?tab=6';
-                    return;
-                }
-                
-                // Ustaw aktywny tab w UI
-                tabs.forEach(t => t.classList.remove('active'));
-                contents.forEach(c => c.classList.remove('active'));
-                tab.classList.add('active');
-                document.getElementById('tab-' + tabNum).classList.add('active');
-                
-                // Wyślij aktywny tab do sesji za pomocą AJAX
-                fetch(window.location.pathname, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                        'X-CSRF-Token': '<?php echo htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8'); ?>',
-                    },
-                    body: 'active_tab=' + encodeURIComponent(tabNum)
-                });
+                window.location.assign('index.php?tab=' + encodeURIComponent(tabNum));
             });
         });
 

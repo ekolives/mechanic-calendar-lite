@@ -19,5 +19,5 @@ try {
     error_log('update_check: ' . $e->getMessage());
     flash_set('update_error', 'Nie udało się sprawdzić aktualizacji: ' . $e->getMessage());
 }
-header('Location: ../index.php?tab=7');
+header('Location: ../index.php?tab=5&section=updates');
 exit;

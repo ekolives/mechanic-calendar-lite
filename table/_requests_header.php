@@ -32,7 +32,7 @@ $languageControls = ob_get_clean();
                 </h3>
 
                 <div class="desktop-toolbar-actions">
-                    <a href="request_list.php" class="button desktop-toolbar-external-link">Zgłoszenia</a>
+                    <a href="request_list.php" class="button desktop-toolbar-external-link">Lista zgłoszeń</a>
                     <a href="index.php" class="button desktop-toolbar-external-link">← <?php echo $h($lang_back ?? 'Kalendarz'); ?></a>
                 </div>
 

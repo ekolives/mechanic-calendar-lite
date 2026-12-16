@@ -10,7 +10,7 @@ require_once __DIR__ . '/../../sys-backend/backup.php';
 require_admin();
 require_post();
 
-$back = '../index.php?tab=7';
+$back = '../index.php?tab=5&section=backups';
 try {
     $m = backup_create($conn, (string)$userName, 'manual');
     audit_log($conn, (string)$userName, 'kopia_zapasowa', 'utworzono ' . $m['id']);

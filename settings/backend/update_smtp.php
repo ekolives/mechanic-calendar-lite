@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($smtpError !== null) {
         $_SESSION['smtp_message_error'] = $smtpError;
-        header('Location: ../index.php?tab=5');
+        header('Location: ../index.php?tab=5&section=smtp');
         exit;
     }
 
@@ -158,6 +158,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $conn->close();
-    header('Location: ../index.php?tab=5');
+    header('Location: ../index.php?tab=5&section=smtp');
     exit;
 }

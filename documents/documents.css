@@ -159,27 +159,20 @@ body.rsv-open { overflow: hidden; }
 .docs-tabpanel .docs-reserve-box { margin: 0; }
 .docs-lastmail { font-size: 14px; color: #334155; }
 
-/* ---- kolorowe zakładki: ramka z trzech stron (lewa, górna, prawa) i osobny kolor każdej zakładki ----
-   Użycie: <section class="docs-tabs docs-tabs-color" data-active="nazwa">; skrypt zakładek ustawia data-active na aktywną.
-   Kolor zależy od nazwy zakładki (data-tab), więc ta sama nazwa ma ten sam kolor na każdym ekranie. */
-.docs-tabs-color { --tab-color: #1d4ed8; --tab-bg: #eff6ff; }
-.docs-tabs-color[data-active="contact"], .docs-tabs-color[data-active="mail"] { --tab-color: #1d4ed8; --tab-bg: #eff6ff; }  /* niebieski */
-.docs-tabs-color[data-active="reserve"]  { --tab-color: #15803d; --tab-bg: #f0fdf4; }  /* zielony */
-.docs-tabs-color[data-active="notes"], .docs-tabs-color[data-active="log"] { --tab-color: #b45309; --tab-bg: #fffbeb; }  /* bursztynowy */
-.docs-tabs-color[data-active="decision"] { --tab-color: #7e22ce; --tab-bg: #faf5ff; }  /* fioletowy */
-
-.docs-tabs-color .docs-tablist { border-bottom: 3px solid var(--tab-color); gap: 6px; }
-.docs-tabs-color .docs-tab { border: 2px solid var(--c, #cbd5e1); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--bg, #f1f5f9); color: var(--c, #475569); top: 3px; }
-.docs-tabs-color .docs-tab[data-tab="contact"], .docs-tabs-color .docs-tab[data-tab="mail"] { --c: #1d4ed8; --bg: #eff6ff; }
-.docs-tabs-color .docs-tab[data-tab="reserve"]  { --c: #15803d; --bg: #f0fdf4; }
-.docs-tabs-color .docs-tab[data-tab="notes"], .docs-tabs-color .docs-tab[data-tab="log"] { --c: #b45309; --bg: #fffbeb; }
-.docs-tabs-color .docs-tab[data-tab="decision"] { --c: #7e22ce; --bg: #faf5ff; }
-.docs-tabs-color .docs-tab:hover { filter: brightness(.96); }
-.docs-tabs-color .docs-tab.is-active { background: var(--bg); color: var(--c); border-color: var(--c); border-bottom: 3px solid var(--bg); }
-.docs-tabs-color .docs-tabpanel { background: var(--tab-bg); }
+/* ---- zakładki z dyskretnym kolorem aktywnego panelu ---- */
+.docs-tabs-color .docs-tablist { padding-top: 10px; align-items: flex-end; gap: 6px; border-bottom: 1px solid #cbd5e1; background: #f8fafc; }
+.docs-tabs-color .docs-tab { border: 1px solid #d7dee8; border-bottom: 0; border-radius: 8px 8px 0 0; background: #eef2f7; color: #475569; top: 1px; transition: background-color .15s ease, color .15s ease, box-shadow .15s ease; }
+.docs-tabs-color .docs-tab[data-tab="contact"], .docs-tabs-color .docs-tab[data-tab="mail"] { --c: #1d4ed8; }
+.docs-tabs-color .docs-tab[data-tab="reserve"]  { --c: #15803d; }
+.docs-tabs-color .docs-tab[data-tab="notes"], .docs-tabs-color .docs-tab[data-tab="log"] { --c: #b45309; }
+.docs-tabs-color .docs-tab[data-tab="decision"] { --c: #7e22ce; }
+.docs-tabs-color .docs-tab:hover { background: #fff; color: #0f172a; }
+.docs-tabs-color .docs-tab:focus-visible { outline: 2px solid var(--c); outline-offset: -4px; }
+.docs-tabs-color .docs-tab.is-active { background: #fff; color: var(--c); border-color: var(--c); border-bottom-color: #fff; box-shadow: inset 0 3px 0 var(--c); }
+.docs-tabs-color .docs-tabpanel { background: #fff; }
 .docs-tabs-color .docs-reserve-box, .docs-tabs-color .docs-email-box, .docs-tabs-color .docs-decision-box { background: #fff; }
 
 @media (max-width: 700px) {
-  .docs-tabs-color .docs-tablist { padding-left: 8px; padding-right: 8px; }
-  .docs-tabs-color .docs-tab { padding: 9px 11px; font-size: 14px; flex: 1 1 auto; }
+  .docs-tabs-color .docs-tablist { padding-left: 8px; padding-right: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+  .docs-tabs-color .docs-tab { padding: 10px 12px; font-size: 14px; flex: 0 0 auto; }
 }

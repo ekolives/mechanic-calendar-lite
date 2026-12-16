@@ -8,6 +8,101 @@ if ($user_system_permissions != 1) {
 }
 /** @var string $lang_change */
 
+$settingsSection = isset($_GET['section']) && is_string($_GET['section']) ? $_GET['section'] : '';
+$settingsSections = [
+    'general' => [
+        'title' => 'Ustawienia ogólne',
+        'description' => 'Podstawowe parametry aplikacji i widok kalendarza.',
+        'icon' => '⚙',
+    ],
+    'smtp' => [
+        'title' => 'Poczta wychodząca',
+        'description' => 'Serwer SMTP, nadawca i test wysyłki wiadomości.',
+        'icon' => '✉',
+    ],
+    'requests' => [
+        'title' => 'Zgłoszenia od klientów',
+        'description' => 'Dostępność i dane publicznego formularza zgłoszeń.',
+        'icon' => '☏',
+    ],
+    'updates' => [
+        'title' => 'Aktualizacje',
+        'description' => 'Sprawdzenie wersji, wymagania i aktualizacja systemu.',
+        'icon' => '↻',
+    ],
+    'licence' => [
+        'title' => 'Licencja',
+        'description' => 'Identyfikator instalacji, ważność i klucz licencji.',
+        'icon' => '◆',
+    ],
+    'backups' => [
+        'title' => 'Kopie zapasowe',
+        'description' => 'Tworzenie, pobieranie i usuwanie kopii bazy oraz plików.',
+        'icon' => '▣',
+    ],
+    'documents' => [
+        'title' => 'Dokumenty',
+        'description' => 'Dane firmy, logo, stopka, polityka prywatności i ważność wycen.',
+        'icon' => '▤',
+    ],
+];
+
+if (!isset($settingsSections[$settingsSection]) && !empty($settingsSection)) {
+    $settingsSection = '';
+}
+
+if ($settingsSection === '') {
+    ?>
+    <div class="settings-page settings-directory-page">
+        <section class="settings-card settings-directory">
+            <div class="settings-card-head">
+                <h2>Ustawienia systemu</h2>
+                <p>Wybierz sekcję, którą chcesz skonfigurować.</p>
+            </div>
+            <div class="settings-directory-table-wrap">
+                <table class="settings-directory-table">
+                    <thead>
+                        <tr>
+                            <th>Sekcja</th>
+                            <th>Opis</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($settingsSections as $key => $section): ?>
+                            <tr>
+                                <td>
+                                    <a class="settings-directory-title" href="index.php?tab=5&amp;section=<?php echo rawurlencode($key); ?>">
+                                        <span class="settings-directory-icon" aria-hidden="true"><?php echo htmlspecialchars($section['icon'], ENT_QUOTES, 'UTF-8'); ?></span>
+                                        <span><?php echo htmlspecialchars($section['title'], ENT_QUOTES, 'UTF-8'); ?></span>
+                                    </a>
+                                </td>
+                                <td class="settings-directory-description"><?php echo htmlspecialchars($section['description'], ENT_QUOTES, 'UTF-8'); ?></td>
+                                <td class="settings-directory-action">
+                                    <a class="settings-btn" href="index.php?tab=5&amp;section=<?php echo rawurlencode($key); ?>">Otwórz</a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <?php
+    return;
+}
+
+if (in_array($settingsSection, ['updates', 'licence', 'backups'], true)) {
+    include __DIR__ . '/updates.php';
+    return;
+}
+
+if ($settingsSection === 'documents') {
+    require_once __DIR__ . '/../sys-backend/documents_lib.php';
+    include __DIR__ . '/documents.php';
+    return;
+}
+
 $smtpData = [
     'smtp_enabled'    => 1,
     'smtp_host'       => '',
@@ -45,6 +140,12 @@ if (isset($_GET['date']) && is_string($_GET['date'])) {
 
 <div class="settings-page">
 
+<a href="index.php?tab=5" class="settings-back-link">
+    <span class="settings-back-icon" aria-hidden="true">←</span>
+    <span>Wszystkie ustawienia</span>
+</a>
+
+<?php if ($settingsSection === 'general'): ?>
 <section class="calendar-settings-switch">
     <div>
         <h2>Widok kalendarza</h2>
@@ -63,7 +164,9 @@ if (isset($_GET['date']) && is_string($_GET['date'])) {
         </a>
     </div>
 </section>
+<?php endif; ?>
 
+<?php if ($settingsSection === 'general'): ?>
 <section class="settings-card">
     <div class="settings-card-head">
         <h2>Ustawienia ogólne</h2>
@@ -100,7 +203,9 @@ if (isset($_GET['date']) && is_string($_GET['date'])) {
         </table>
     </div>
 </section>
+<?php endif; ?>
 
+<?php if ($settingsSection === 'smtp'): ?>
 <section class="settings-card">
     <div class="settings-card-head">
         <h2>Ustawienia poczty wychodzącej (SMTP)</h2>
@@ -220,7 +325,9 @@ if (isset($_GET['date']) && is_string($_GET['date'])) {
     })();
     </script>
 </section>
+<?php endif; ?>
 
+<?php if ($settingsSection === 'requests'): ?>
 <?php
 // ---------- Zgłoszenia od klientów (dodatek requests/ na osobnej subdomenie) ----------
 require_once __DIR__ . '/../sys-backend/requests_lib.php';
@@ -237,7 +344,7 @@ $rqDays = $rqTablesOk ? (int)rq_setting($conn, 'retention_days', '90') : 90;
     </div>
 
     <?php if (!$rqTablesOk): ?>
-        <div class="settings-alert settings-alert-error" role="alert">Brak tabel modułu zgłoszeń. Wykonaj aktualizację bazy (zakładka Aktualizacje).</div>
+        <div class="settings-alert settings-alert-error" role="alert">Brak tabel modułu zgłoszeń. Otwórz sekcję <a href="index.php?tab=5&amp;section=updates">Aktualizacje</a>.</div>
     <?php else: ?>
         <form method="post" action="backend/update_requests.php" class="settings-form">
             <?php echo csrf_field(); ?>
@@ -271,5 +378,6 @@ $rqDays = $rqTablesOk ? (int)rq_setting($conn, 'retention_days', '90') : 90;
         </form>
     <?php endif; ?>
 </section>
+<?php endif; ?>
 
 </div>

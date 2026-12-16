@@ -12,7 +12,7 @@ require_admin();
 require_post();
 
 $_SESSION['active_tab'] = '5';
-$back = '../index.php?tab=5';
+$back = '../index.php?tab=5&section=requests';
 
 if (!mig_table_exists($conn, 'request_settings')) {
     fail_redirect('Brak tabel modułu zgłoszeń. Wykonaj aktualizację bazy.', $back);

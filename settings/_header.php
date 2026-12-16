@@ -8,6 +8,10 @@
 $h = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 $backTab = $backTab ?? '1';
 $pageTitle = $pageTitle ?? '';
+// opcjonalnie: ekran sam układa swoje karty ($bareCard = true: nagłówek nie otwiera karty z tytułem, a stopka jej nie zamyka);
+// $pageWidthClass pozwala zmienić szerokość strony (domyślnie wąska)
+$bareCard = !empty($bareCard);
+$pageWidthClass = $pageWidthClass ?? 'settings-page-narrow';
 /** @var string $userName */
 
 ob_start();
@@ -46,11 +50,13 @@ $languageControls = ob_get_clean();
 
     <div id="wrapper">
         <div id="content">
-            <div class="settings-page settings-page-narrow">
+            <div class="settings-page <?php echo htmlspecialchars((string) $pageWidthClass, ENT_QUOTES, 'UTF-8'); ?>">
+                <?php if (!$bareCard): ?>
                 <section class="settings-card">
                     <div class="settings-card-head">
                         <h2><?php echo htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8'); ?></h2>
                     </div>
+                <?php endif; ?>
                     <?php if ($settingsError = flash_pop('settings_error')): ?>
                         <div class="settings-alert settings-alert-error" role="alert"><?php echo htmlspecialchars($settingsError, ENT_QUOTES, 'UTF-8'); ?></div>
                     <?php endif; ?>

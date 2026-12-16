@@ -22,5 +22,5 @@ if ($ok) {
 } else {
     flash_set('backup_error', 'Nie udało się usunąć kopii.');
 }
-header('Location: ../index.php?tab=7');
+header('Location: ../index.php?tab=5&section=backups');
 exit;
